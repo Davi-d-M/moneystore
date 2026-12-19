@@ -6,7 +6,7 @@ I have successfully established the **Home Screen Command Node** for the Online 
 
 ### 🛰️ 1. PWA Home Screen Widget
 - **Dynamic Command Node**: Implemented the `widgets` definition in the manifest. Users on supported Android and Windows devices can now add an "Online Bar Command" widget to their home screen.
-- **Adaptive Card Engine**: Created a high-fidelity [mobile-node.json](file:///C:/Users/hp/AndroidStudioProjects/onbar/public/widgets/mobile-node.json) template. It dynamically displays "Trending Tonight" or "New Arrival" content based on your Admin settings.
+- **Adaptive Card Engine**: Created a high-fidelity [mobile-node.json](file:///C:/Users/hp/AndroidStudioProjects/apexmarkets/public/widgets/mobile-node.json) template. It dynamically displays "Trending Tonight" or "New Arrival" content based on your Admin settings.
 - **Background Sync**: Hardened the Service Worker to handle `widgetresume` and `widgetinstall` events, ensuring the home screen node is always synchronized with the cellar pulse.
 
 ### ⚡ 2. App Quick Shortcuts
@@ -17,7 +17,7 @@ I have successfully established the **Home Screen Command Node** for the Online 
 
 ### 🧠 3. Integrated Mobile Experience
 - **"planner=true" Protocol**: Hardened the Buzz Hub to automatically open the **Build My Night** concierge when accessed via the home screen shortcut.
-- **Marketing Hardening**: Updated the [InstallAppWidget.tsx](file:///C:/Users/hp/AndroidStudioProjects/onbar/components/layout/InstallAppWidget.tsx) to educate patrons about the new Home Widget benefits, driving higher installation rates.
+- **Marketing Hardening**: Updated the [InstallAppWidget.tsx](file:///C:/Users/hp/AndroidStudioProjects/apexmarkets/components/layout/InstallAppWidget.tsx) to educate patrons about the new Home Widget benefits, driving higher installation rates.
 
 ---
 

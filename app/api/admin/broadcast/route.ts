@@ -161,7 +161,7 @@ export async function POST(request: Request) {
                 throw new Error(`Recipient query returned ${recipients.length} of ${totalRecipients} opted-in customers.`);
             }
 
-            const campaignName = subject || 'Onbar in-app campaign';
+            const campaignName = subject || 'Apex Markets in-app campaign';
             const { data: campaign, error: campaignError } = await adminDatabase
                 .from('message_campaigns')
                 .insert({

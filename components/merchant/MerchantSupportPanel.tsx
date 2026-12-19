@@ -54,7 +54,7 @@ export default function MerchantSupportPanel({
   const supportEmailConfigured = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail);
   const supportEmailHref = useMemo(() => {
     const subject = `Merchant support: ${applicationName}`;
-    const body = `Hello OnBar support,\n\nI need help with ${applicationName}.\n\n`;
+    const body = `Hello Apex Markets support,\n\nI need help with ${applicationName}.\n\n`;
     return `mailto:${supportEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }, [applicationName, supportEmail]);
 
@@ -114,7 +114,7 @@ export default function MerchantSupportPanel({
       setMessage('');
       setStatusMessage(result.notificationWarning
         ? `Support request #${result.ticket.id} saved. ${result.notificationWarning}`
-        : `Support request #${result.ticket.id} sent. The OnBar team was notified; replies will appear here.`);
+        : `Support request #${result.ticket.id} sent. The Apex Markets team was notified; replies will appear here.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Support request could not be saved.');
     } finally {
@@ -146,7 +146,7 @@ export default function MerchantSupportPanel({
         messages: [...ticket.messages, result.message!]
       } : ticket));
       setReplyDrafts(current => ({ ...current, [ticketId]: '' }));
-      setStatusMessage(result.notificationWarning || 'Message sent to the OnBar team. You will see their reply here.');
+      setStatusMessage(result.notificationWarning || 'Message sent to the Apex Markets team. You will see their reply here.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your message could not be sent.');
     } finally {
@@ -158,13 +158,13 @@ export default function MerchantSupportPanel({
     <header>
       <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-400">{applicationName}</p>
       <h2 className="mt-2 text-2xl font-black text-white">Merchant support</h2>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">Need anything from the OnBar admin team? Request catalog or pricing changes, product help, order or payment support, account updates, or anything else. Send it here and follow the replies in your ticket history.</p>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">Need anything from the Apex Markets admin team? Request catalog or pricing changes, product help, order or payment support, account updates, or anything else. Send it here and follow the replies in your ticket history.</p>
     </header>
     {supportEmailConfigured && <a
       href={supportEmailHref}
       className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-black text-white"
     >
-      <Mail size={16} aria-hidden="true" /> Email OnBar support
+      <Mail size={16} aria-hidden="true" /> Email Apex Markets support
     </a>}
     <p className="text-xs leading-5 text-zinc-500">The email shortcut opens your email app. To keep the request and replies in this ticket history, use the form below.</p>
     <form onSubmit={event => void submitTicket(event)} className="grid gap-4 rounded-2xl border border-white/10 bg-[#1a1b1e] p-5 sm:grid-cols-2">
@@ -182,7 +182,7 @@ export default function MerchantSupportPanel({
       {error && <p role="alert" className="text-sm text-rose-300 sm:col-span-2">{error}</p>}
       {statusMessage && <p role="status" className="text-sm text-emerald-300 sm:col-span-2">{statusMessage}</p>}
       <button type="submit" disabled={working} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-black uppercase text-zinc-950 disabled:opacity-50 sm:col-span-2">
-        <Send size={14} aria-hidden="true" /> {working ? 'Sending to OnBar…' : 'Send to OnBar team'}
+        <Send size={14} aria-hidden="true" /> {working ? 'Sending to Apex Markets…' : 'Send to Apex Markets team'}
       </button>
     </form>
     <section aria-labelledby="merchant-support-history" className="rounded-2xl border border-white/10 bg-[#1a1b1e] p-5">
@@ -201,7 +201,7 @@ export default function MerchantSupportPanel({
               className={`rounded-xl p-3 ${message.senderRole === 'admin' ? 'bg-emerald-950/60 text-emerald-100' : 'bg-black/30 text-zinc-200'}`}
             >
               <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-400">
-                {message.senderRole === 'admin' ? 'OnBar team' : 'You'} · {new Date(message.createdAt).toLocaleString('en-KE')}
+                {message.senderRole === 'admin' ? 'Apex Markets team' : 'You'} · {new Date(message.createdAt).toLocaleString('en-KE')}
               </p>
               <p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p>
             </div>)}

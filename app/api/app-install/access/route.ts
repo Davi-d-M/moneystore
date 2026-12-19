@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (role !== 'rider' && role !== 'merchant') {
     return NextResponse.json({ allowed: false, error: 'Invalid app role.' }, { status: 400 });
   }
-  if (role === 'merchant' && workspace !== null && workspace !== 'onbar') {
+  if (role === 'merchant' && workspace !== null && workspace !== 'apexmarkets') {
     return NextResponse.json({ allowed: false, error: 'Invalid merchant workspace.' }, { status: 400 });
   }
   const config = configuration();
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
   if (authError || !user || (!email && !user.phone_confirmed_at)) {
     return NextResponse.json({ allowed: false, reason: 'not_signed_in' }, { status: 401 });
   }
-  if (workspace === 'onbar') {
+  if (workspace === 'apexmarkets') {
     const { data: linkedApplication, error: linkedError } = await database
       .from('merchant_applications')
       .select('id')
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
       .limit(1)
       .maybeSingle();
     if (linkedError) {
-      console.error('[AppInstall] Could not verify OnBar merchant access:', linkedError);
+      console.error('[AppInstall] Could not verify Apex Markets merchant access:', linkedError);
       return NextResponse.json({ allowed: false, error: 'Merchant app access could not be checked.' }, { status: 503 });
     }
     let application = linkedApplication;
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
         .limit(1)
         .maybeSingle();
       if (legacyError) {
-        console.error('[AppInstall] Could not verify legacy OnBar merchant access:', legacyError);
+        console.error('[AppInstall] Could not verify legacy Apex Markets merchant access:', legacyError);
         return NextResponse.json({ allowed: false, error: 'Merchant app access could not be checked.' }, { status: 503 });
       }
       application = legacyApplication;

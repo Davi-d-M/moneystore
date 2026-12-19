@@ -476,7 +476,7 @@ export async function POST(request: Request) {
     if (inviteError) {
       if (inviteError.code === '42P01' || inviteError.code === 'PGRST205' || /invite_token_hash/i.test(inviteError.message)) {
         return NextResponse.json({
-          error: 'Private onboarding links are not configured. Ask the OnBar team to apply the vendor pipeline, invite, and shared-draft migrations in order.'
+          error: 'Private onboarding links are not configured. Ask the Apex Markets team to apply the vendor pipeline, invite, and shared-draft migrations in order.'
         }, { status: 503 });
       }
       console.error('[MerchantApplications] Could not verify the company invitation:', inviteError);
@@ -513,7 +513,7 @@ export async function POST(request: Request) {
       if (branchError) {
         console.error('[MerchantApplications] Could not verify business branch link:', branchError);
         return NextResponse.json({
-          error: 'Branch onboarding is not configured. Contact the business owner or OnBar support.'
+          error: 'Branch onboarding is not configured. Contact the business owner or Apex Markets support.'
         }, { status: 503 });
       }
       const branchBusiness = Array.isArray(branch?.business) ? branch.business[0] : branch?.business;
@@ -762,7 +762,7 @@ export async function POST(request: Request) {
       });
       if (linkError) {
         console.error('[MerchantApplications] Could not create the applicant document upload link:', linkError);
-        documentsUploadWarning = 'Your application was submitted, but we could not create the document link. Contact OnBar support to finish uploading your documents.';
+        documentsUploadWarning = 'Your application was submitted, but we could not create the document link. Contact Apex Markets support to finish uploading your documents.';
       } else {
         const { error: linkEventError } = await database.from('merchant_application_events').insert({
           application_id: applicationId,
@@ -776,7 +776,7 @@ export async function POST(request: Request) {
             .update({ revoked_at: new Date().toISOString() })
             .eq('token_hash', uploadTokenHash);
           if (revokeError) console.error('[MerchantApplications] Could not revoke unaudited applicant upload link:', revokeError);
-          documentsUploadWarning = 'Your application was submitted, but we could not safely issue the document link. Contact OnBar support to finish uploading your documents.';
+          documentsUploadWarning = 'Your application was submitted, but we could not safely issue the document link. Contact Apex Markets support to finish uploading your documents.';
         } else {
           documentsUploadUrl = `${getPublicBaseUrl()}/merchant/documents?token=${encodeURIComponent(uploadToken)}`;
           const emailConfig = getTransactionalEmailConfig();
@@ -857,7 +857,7 @@ export async function POST(request: Request) {
 
     if (applicationStateUnknown) {
       return NextResponse.json({
-        error: `We could not confirm whether your application was saved. Do not submit it again yet; contact OnBar support with reference ${applicationId}.`
+        error: `We could not confirm whether your application was saved. Do not submit it again yet; contact Apex Markets support with reference ${applicationId}.`
       }, { status: 503 });
     }
 

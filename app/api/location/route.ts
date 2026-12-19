@@ -112,7 +112,7 @@ export async function POST(request: Request) {
     const phoneValid = !phone || /^\+?[0-9 ()-]{7,20}$/.test(phone);
     if (!emailValid) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
     if (!phoneValid) return NextResponse.json({ error: 'Enter a valid phone number or leave it blank.' }, { status: 400 });
-    if (!city || !area) return NextResponse.json({ error: 'Enter the city and area you want Onbar to serve.' }, { status: 400 });
+    if (!city || !area) return NextResponse.json({ error: 'Enter the city and area you want Apex Markets to serve.' }, { status: 400 });
     if (body.notificationConsent !== true) {
       return NextResponse.json({ error: 'Please confirm that we may contact you about availability in this area.' }, { status: 400 });
     }

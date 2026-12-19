@@ -1,4 +1,4 @@
--- ONBAR ALL-IN-ONE ADDITIVE MIGRATION
+-- APEX MARKETS ALL-IN-ONE ADDITIVE MIGRATION
 -- For an existing project where FINAL_ESTABLISHMENT_SQL.sql has already been applied.
 -- Run this entire file once in the Supabase SQL Editor. All changes run in one transaction.
 -- For a brand-new project, apply FINAL_ESTABLISHMENT_SQL.sql first.
@@ -460,12 +460,12 @@ RETURNS TABLE(latitude NUMERIC, longitude NUMERIC, order_count BIGINT)
 LANGUAGE SQL
 STABLE
 AS $$
-    SELECT round(o.latitude, 3), round(o.longitude, 3), count(*)::BIGINT
+    SELECT round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3), count(*)::BIGINT
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 -- ===== GOVERNANCE_MIGRATION.sql =====
@@ -1208,7 +1208,7 @@ SELECT
         - (SELECT COALESCE(sum(ap.amount), 0) FROM public.affiliate_payouts ap
             WHERE ap.profile_id = p.id
               AND lower(COALESCE(ap.status, '')) IN ('requested', 'pending', 'approved', 'processing', 'paid'))
-    ) AS available_earnings,
+    )::NUMERIC(12,2) AS available_earnings,
     (SELECT COALESCE(sum(o.total_price), 0) * COALESCE(NULLIF(a.commission_rate_override, 0), 5) / 100
         FROM public.orders o
         WHERE o.referred_by_code = p.referral_code
@@ -1501,6 +1501,9 @@ REVOKE ALL ON FUNCTION public.get_behavioral_metrics() FROM PUBLIC, anon, authen
 GRANT EXECUTE ON FUNCTION public.get_behavioral_metrics() TO service_role;
 
 -- ===== DEMAND_INTELLIGENCE_MIGRATION.sql =====
+ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS session_id TEXT;
+
 -- Stores only a customer-approved area; exact browser coordinates are never persisted here.
 CREATE TABLE IF NOT EXISTS public.customer_location_preferences (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1552,6 +1555,7 @@ CREATE TABLE IF NOT EXISTS public.market_waitlist (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT market_waitlist_notification_consent_check CHECK (notification_consent = true)
 );
+ALTER TABLE public.market_waitlist ADD COLUMN IF NOT EXISTS full_name TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS market_waitlist_email_area_uidx
     ON public.market_waitlist (lower(email), lower(city), lower(area));
@@ -1681,7 +1685,7 @@ metrics AS (
          WHERE (pref.country, pref.county, pref.city, pref.area) = (loc.country, loc.county, loc.city, loc.area)
            AND prof.created_at >= b.since_at
         ) AS new_signups,
-        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id))
+        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.customer_sessions sess
          LEFT JOIN public.customer_location_preferences pref
            ON pref.id = sess.location_preference_id
@@ -1719,7 +1723,7 @@ metrics AS (
         ) AS previous_waitlist_signups,
         (SELECT count(*)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -1740,7 +1744,7 @@ metrics AS (
         ) AS orders,
         (SELECT count(DISTINCT coalesce(ord.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -1761,7 +1765,7 @@ metrics AS (
         ) AS converted_customers,
         (SELECT coalesce(sum(ord.total_price), 0)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref

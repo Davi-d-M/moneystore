@@ -90,7 +90,9 @@ DROP POLICY IF EXISTS analytics_events_insert_public ON public.analytics_events;
 CREATE POLICY analytics_events_insert_public ON public.analytics_events
     FOR INSERT TO anon, authenticated WITH CHECK (true);
 
-ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.reviews
+    ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.reviews TO anon, authenticated;

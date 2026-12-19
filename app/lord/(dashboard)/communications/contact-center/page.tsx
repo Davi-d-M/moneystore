@@ -123,7 +123,7 @@ export default function ContactCenterPage() {
                         <MessageSquare size={15} /> Communications
                     </p>
                     <h1 className="text-3xl font-black uppercase tracking-tight text-foreground sm:text-4xl">Contact Center</h1>
-                    <p className="mt-2 text-sm text-muted-foreground">Current rider, supplier, and merchant contacts from OnBar operational records.</p>
+                    <p className="mt-2 text-sm text-muted-foreground">Current rider, supplier, and merchant contacts from Apex Markets operational records.</p>
                 </div>
                 <Button asChild variant="outline" className="w-full sm:w-auto">
                     <Link href="/lord/broadcast">Open consent-based campaign tools</Link>

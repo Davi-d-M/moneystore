@@ -120,7 +120,7 @@ export default function AdminBroadcastPage() {
             setStatus({
                 type: 'success',
                 text: channel === 'in_app'
-                    ? `Delivered to ${data.count} opted-in customers in their Onbar inbox.`
+                    ? `Delivered to ${data.count} opted-in customers in their Apex Markets inbox.`
                     : `Email campaign delivered to ${data.count} newsletter subscribers.`
             });
             setMessage('');

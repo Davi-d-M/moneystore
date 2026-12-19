@@ -75,7 +75,7 @@ BEGIN
         RAISE EXCEPTION 'This product is not in the merchant approved catalog.';
     END IF;
     IF offer ? 'pending_price' THEN
-        RAISE EXCEPTION 'A price proposal for this product is already waiting for OnBar review.';
+        RAISE EXCEPTION 'A price proposal for this product is already waiting for Apex Markets review.';
     END IF;
     IF p_price = current_catalog_price THEN
         RAISE EXCEPTION 'The proposed price is already the current catalog price.';

@@ -156,7 +156,7 @@ export default function TicketScannerPage() {
 
   useEffect(() => {
     if (!supabase) {
-      setLoginError('The OnBar sign-in service is not configured.');
+      setLoginError('The Apex Markets sign-in service is not configured.');
       setLoading(false);
       return;
     }
@@ -193,7 +193,7 @@ export default function TicketScannerPage() {
     event.preventDefault();
     setLoginError('');
     if (!supabase) {
-      setLoginError('The OnBar sign-in service is not configured.');
+      setLoginError('The Apex Markets sign-in service is not configured.');
       return;
     }
     setWorking(true);
@@ -316,7 +316,7 @@ export default function TicketScannerPage() {
         <form onSubmit={signIn} className="relative w-full max-w-md space-y-5 rounded-[28px] border border-amber-200/15 bg-[#111016]/90 p-6 shadow-[0_30px_90px_rgba(0,0,0,0.45)] backdrop-blur sm:p-8">
           <div className="text-center">
             <div className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-amber-200/25 bg-gradient-to-br from-amber-200/20 via-amber-100/5 to-transparent text-amber-200 shadow-[0_0_40px_rgba(251,191,36,0.18)]"><span className="text-xl font-black">OB</span></div>
-            <p className="mt-5 text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">OnBar · Gate operations</p>
+            <p className="mt-5 text-[10px] font-black uppercase tracking-[0.25em] text-amber-200">Apex Markets · Gate operations</p>
             <h1 className="mt-2 text-3xl font-black tracking-tight">Staff scanner</h1>
             <p className="mt-2 text-sm leading-6 text-slate-400">Sign in with the verified account assigned to your event. Do not use or share an admin login.</p>
           </div>
@@ -350,7 +350,7 @@ export default function TicketScannerPage() {
       <div className="mx-auto max-w-5xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-[28px] border border-white/10 bg-[linear-gradient(135deg,rgba(17,16,22,0.96),rgba(26,22,31,0.92),rgba(13,10,17,0.96))] p-4 shadow-[0_25px_70px_rgba(0,0,0,0.35)] sm:p-5">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200">OnBar · Isolated ticketing</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-200">Apex Markets · Isolated ticketing</p>
             <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Gate scanner</h1>
             <p className="mt-1 text-xs text-slate-400">{email}</p>
           </div>

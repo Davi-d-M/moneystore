@@ -58,7 +58,7 @@ export const LOCATION_AREAS: LocationArea[] = [
 ];
 
 export const DEFAULT_LOCATION_WAITLIST_CONTENT: LocationWaitlistContent = {
-  heading: 'Get notified when Onbar launches here',
+  heading: 'Get notified when Apex Markets launches here',
   message: 'Join the area launch waitlist and we’ll let you know when service becomes available.',
   rewardTitle: '',
   rewardDetails: ''

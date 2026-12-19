@@ -74,7 +74,7 @@ export default function MerchantOrderTicket({
           </button>
         </div>
         <header className="border-b-2 border-dashed border-slate-300 pb-4">
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">OnBar merchant order</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Apex Markets merchant order</p>
           <h2 id={`merchant-ticket-title-${orderId}`} className="mt-2 text-2xl font-black">{applicationName}</h2>
           <p className="mt-2 text-lg font-bold">Order #{orderId}</p>
           <p className="mt-1 text-sm">{new Date(createdAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })} · {status}</p>

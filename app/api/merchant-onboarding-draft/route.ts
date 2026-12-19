@@ -153,7 +153,7 @@ export async function POST(request: Request) {
   const owners = access.lead.onboarding_step_owners as Record<string, unknown> | null;
   if (!stageKey || owners?.[stageKey] !== access.editorRole) {
     return NextResponse.json({
-      error: `This step is assigned to ${owners?.[stageKey] === 'admin' ? 'the OnBar team' : 'the merchant'}. Open the link using the assigned person's account.`
+      error: `This step is assigned to ${owners?.[stageKey] === 'admin' ? 'the Apex Markets team' : 'the merchant'}. Open the link using the assigned person's account.`
     }, { status: 403 });
   }
   const fieldsByStage: Record<typeof stageKeys[number], string[]> = {
@@ -200,8 +200,8 @@ export async function POST(request: Request) {
           || /vendor_onboarding_drafts|vendor_onboarding_events|schema cache/i.test(fallback.error?.message || '');
         return NextResponse.json({
           error: schemaMissing
-            ? 'Shared onboarding progress is not set up on this server yet. Ask OnBar to apply supabase/MERCHANT_ONBOARDING_SHARED_DRAFTS_MIGRATION.sql, then reload this link.'
-            : 'Your progress could not be saved. Please try again or contact OnBar support.'
+            ? 'Shared onboarding progress is not set up on this server yet. Ask Apex Markets to apply supabase/MERCHANT_ONBOARDING_SHARED_DRAFTS_MIGRATION.sql, then reload this link.'
+            : 'Your progress could not be saved. Please try again or contact Apex Markets support.'
         }, { status: 503 });
       }
       const { error: auditError } = await access.database.from('vendor_onboarding_events').insert({

@@ -8,6 +8,7 @@
 DO $$
 DECLARE
     financial_ledger_kind TEXT;
+    financial_ledger_has_rows BOOLEAN;
 BEGIN
     SELECT c.relkind::TEXT
     INTO financial_ledger_kind
@@ -17,8 +18,25 @@ BEGIN
       AND c.relname = 'financial_ledger';
 
     IF financial_ledger_kind = 'v' THEN
-        RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger is a view, not a table.'
-            USING HINT = 'Do not drop it blindly. Use a new empty Supabase project or inspect the view and migrate its underlying ledger safely first.';
+        IF to_regclass('public.financial_ledger_legacy_view') IS NOT NULL THEN
+            RAISE EXCEPTION 'Cannot preserve public.financial_ledger: public.financial_ledger_legacy_view already exists.';
+        END IF;
+
+        EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.financial_ledger LIMIT 1)'
+        INTO financial_ledger_has_rows;
+
+        IF financial_ledger_has_rows THEN
+            RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger is a non-empty view.'
+                USING HINT = 'No changes were made. Inspect the view definition and migrate its rows before installing the ledger table.';
+        END IF;
+
+        ALTER VIEW public.financial_ledger RENAME TO financial_ledger_legacy_view;
+        RAISE NOTICE 'Preserved empty view as public.financial_ledger_legacy_view.';
+    ELSIF financial_ledger_kind IS NOT NULL
+          AND financial_ledger_kind NOT IN ('r', 'p') THEN
+        RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger has unsupported relation kind %.',
+            financial_ledger_kind
+            USING HINT = 'No changes were made. Replace it with a table or inspect the existing relation before installing.';
     END IF;
 END;
 $$;
@@ -269,6 +287,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
 );
 
 ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS session_id TEXT,
     ADD COLUMN IF NOT EXISTS attribution_id TEXT,
     ADD COLUMN IF NOT EXISTS captured_by TEXT,
     ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMP WITH TIME ZONE,
@@ -303,6 +322,9 @@ CREATE TABLE IF NOT EXISTS public.reviews (
     is_hidden BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.reviews
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS public.food_addons (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -954,10 +976,22 @@ CREATE TABLE IF NOT EXISTS public.customer_sessions (
 );
 
 ALTER TABLE public.customer_sessions
+    ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS anonymous_id TEXT,
+    ADD COLUMN IF NOT EXISTS source_channel TEXT,
+    ADD COLUMN IF NOT EXISTS entry_page TEXT,
+    ADD COLUMN IF NOT EXISTS current_page TEXT,
+    ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ADD COLUMN IF NOT EXISTS total_active_time_sec INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS active_time_tracking_started_at TIMESTAMPTZ DEFAULT now(),
     ADD COLUMN IF NOT EXISTS active_heartbeat_count BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS daily_active_time_sec INTEGER NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS daily_active_date DATE;
+    ADD COLUMN IF NOT EXISTS daily_active_date DATE,
+    ADD COLUMN IF NOT EXISTS device_info JSONB NOT NULL DEFAULT '{}'::JSONB,
+    ADD COLUMN IF NOT EXISTS session_status TEXT NOT NULL DEFAULT 'ACTIVE',
+    ADD COLUMN IF NOT EXISTS cart_value NUMERIC NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS public.customer_intelligence (
     user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -1024,7 +1058,7 @@ SELECT
     (SELECT count(*) FROM public.analytics_events WHERE event_name = 'REFERRAL_CLICK' AND payload->>'ref' = p.referral_code) as clicks,
     (SELECT count(*) FROM public.orders WHERE referred_by_code = p.referral_code) as conversions,
     (SELECT COALESCE(sum(total_price), 0) FROM public.orders WHERE referred_by_code = p.referral_code) as total_revenue,
-    p.wallet_balance as available_earnings,
+    p.wallet_balance::NUMERIC(12,2) as available_earnings,
     (SELECT COALESCE(sum(amount), 0) FROM public.financial_ledger fl JOIN public.orders o ON fl.order_id::TEXT = o.id::TEXT WHERE o.referred_by_code = p.referral_code AND fl.entry_type = 'AFFILIATE_COMMISSION' AND fl.is_reconciled = false) as pending_earnings,
     (SELECT max(created_at) FROM public.orders WHERE referred_by_code = p.referral_code) as last_conversion_at
 FROM public.profiles p
@@ -1094,14 +1128,14 @@ LANGUAGE SQL
 STABLE
 AS $$
     SELECT
-        round(o.latitude, 3) AS latitude,
-        round(o.longitude, 3) AS longitude,
+        round(o.latitude::NUMERIC, 3) AS latitude,
+        round(o.longitude::NUMERIC, 3) AS longitude,
         count(*)::BIGINT AS order_count
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 CREATE VIEW public.behavioral_intelligence_pulse AS

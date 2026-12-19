@@ -69,14 +69,14 @@ export default function MerchantInventoryCsv({
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
 
   function downloadTemplate() {
-    downloadCsv('onbar-stock-template.csv', [
+    downloadCsv('apex-markets-stock-template.csv', [
       [...columns],
       ['101', '12', '10', 'LOT-2026-001', 'Supplier name', '2027-12-31', alcoholMerchant ? 'true' : 'false']
     ]);
   }
 
   function downloadCurrentStock() {
-    downloadCsv('onbar-merchant-stock.csv', [
+    downloadCsv('apex-markets-merchant-stock.csv', [
       [...columns, 'product_name'],
       ...items.map(item => [
         item.id,
@@ -202,7 +202,7 @@ export default function MerchantInventoryCsv({
     <div>
       <h3 id="merchant-stock-csv" className="font-black text-slate-900">Bulk stock by CSV</h3>
       <p className="mt-1 text-sm leading-6 text-slate-600">Download a current stock file, edit quantities, and preview before applying. Each row still goes through the audited stock ledger; increases require the real lot code and alcohol excise-stamp attestation.</p>
-      <p className="mt-1 text-xs leading-5 text-amber-900">Price imports are not enabled: these legacy catalog price proposals affect the shared OnBar catalog and must not be presented as merchant-specific checkout prices.</p>
+      <p className="mt-1 text-xs leading-5 text-amber-900">Price imports are not enabled: these legacy catalog price proposals affect the shared Apex Markets catalog and must not be presented as merchant-specific checkout prices.</p>
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={downloadTemplate} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700"><Download size={14} aria-hidden="true" /> CSV template</button>

@@ -338,7 +338,7 @@ export async function initializeDarajaB2cPayout(input: {
       Amount: input.amountKsh,
       PartyA: credentials.shortcode,
       PartyB: input.phone,
-      Remarks: 'OnBar merchant settlement',
+      Remarks: 'Apex Markets merchant settlement',
       QueueTimeOutURL: input.callbackUrl,
       ResultURL: input.callbackUrl,
       Occasion: input.reference

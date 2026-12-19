@@ -194,7 +194,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Merchant support ticket not found.' }, { status: 404 });
   }
 
-  const senderName = access.session.email?.trim().slice(0, 120) || 'OnBar Founder';
+  const senderName = access.session.email?.trim().slice(0, 120) || 'Apex Markets Founder';
   const { data: savedMessage, error: messageError } = await access.client
     .from('merchant_support_messages')
     .insert({
@@ -236,7 +236,7 @@ export async function PATCH(request: Request) {
         await sendTransactionalEmail({
           from: emailConfig.from,
           to: merchantEmail,
-          subject: `OnBar replied · ${ticket.subject || 'Merchant support'}`,
+          subject: `Apex Markets replied · ${ticket.subject || 'Merchant support'}`,
           html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:24px;color:#152238">
             <p style="font-size:12px;font-weight:bold;letter-spacing:2px;color:#e79a00;text-transform:uppercase">Online Bar · Merchant support</p>
             <h1 style="font-size:24px;margin:12px 0">A reply is waiting for ${escapeHtml(ticket.customer_name || 'your business')}</h1>

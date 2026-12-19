@@ -395,9 +395,9 @@ export async function POST(request: Request) {
     try {
       await sendTransactionalEmail({
         to: account.email,
-        subject: `OnBar support request received · #${data.id}`,
-        text: `We received your merchant support request "${subject}" for ${application.business_name}. Ticket #${data.id} is saved in your Merchant Support history; OnBar replies will appear there.`,
-        html: `<p>We received your merchant support request <strong>${escapeHtml(subject)}</strong> for ${escapeHtml(application.business_name)}.</p><p>Ticket #${data.id} is saved in your Merchant Support history. OnBar replies will appear there.</p>`,
+        subject: `Apex Markets support request received · #${data.id}`,
+        text: `We received your merchant support request "${subject}" for ${application.business_name}. Ticket #${data.id} is saved in your Merchant Support history; Apex Markets replies will appear there.`,
+        html: `<p>We received your merchant support request <strong>${escapeHtml(subject)}</strong> for ${escapeHtml(application.business_name)}.</p><p>Ticket #${data.id} is saved in your Merchant Support history. Apex Markets replies will appear there.</p>`,
         idempotencyKey: `merchant-support-ticket-${data.id}`
       });
       return null;

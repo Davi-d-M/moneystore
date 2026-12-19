@@ -18,7 +18,7 @@ type SharedLocation = {
 type Props = { suppressLauncher?: boolean };
 
 const SHARE_ID_KEY = 'ob_live_location_share_id';
-const EXACT_LOCATION_SHARE_EVENT = 'onbar:share-exact-location';
+const EXACT_LOCATION_SHARE_EVENT = 'apex:share-exact-location';
 const HEARTBEAT_MS = 30_000;
 
 function getShareId() {

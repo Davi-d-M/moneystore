@@ -109,7 +109,7 @@ SELECT
         - (SELECT COALESCE(sum(ap.amount), 0) FROM public.affiliate_payouts ap
             WHERE ap.profile_id = p.id
               AND lower(COALESCE(ap.status, '')) IN ('requested', 'pending', 'approved', 'processing', 'paid'))
-    ) AS available_earnings,
+    )::NUMERIC(12,2) AS available_earnings,
     (SELECT COALESCE(sum(o.total_price), 0) * COALESCE(NULLIF(a.commission_rate_override, 0), 5) / 100
         FROM public.orders o
         WHERE o.referred_by_code = p.referral_code

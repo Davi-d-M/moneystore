@@ -21,16 +21,16 @@ const appDetails: Record<AppRole, {
 }> = {
   merchant: {
     manifest: '/merchant-manifest.json',
-    appName: 'OnBar Vendor app',
+    appName: 'Apex Markets Vendor app',
     heading: 'Your Vendor Workspace is ready',
-    description: 'Install the small OnBar app for quick access to your approved business dashboard.',
+    description: 'Install the small Apex Markets app for quick access to your approved business dashboard.',
     dashboard: '/merchant/network'
   },
   rider: {
     manifest: '/rider-manifest.json',
-    appName: 'OnBar Rider app',
+    appName: 'Apex Markets Rider app',
     heading: 'Your Rider Terminal is ready',
-    description: 'Install the small OnBar app for quick access to your rider dashboard and delivery missions.',
+    description: 'Install the small Apex Markets app for quick access to your rider dashboard and delivery missions.',
     dashboard: '/rider/dashboard'
   }
 };

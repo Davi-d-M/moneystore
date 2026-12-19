@@ -530,7 +530,7 @@ export default function OperationsCommandCenter() {
                       worker.requirements,
                       [
                         { href: '/lord/settings?tab=integrations', label: 'Open connection diagnostics' },
-                        { href: 'https://vercel.com/gimee1/onbar/settings/environment-variables', label: 'Open Vercel environment variables', external: true }
+                        { href: 'https://vercel.com/gimee1/apexmarkets/settings/environment-variables', label: 'Open Vercel environment variables', external: true }
                       ]
                     )}
                     className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-left transition hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -560,7 +560,7 @@ export default function OperationsCommandCenter() {
                         [
                           { href: '/lord/communications/automation', label: 'Open messaging center' },
                           { href: '/lord/settings?tab=integrations', label: 'Open connection diagnostics' },
-                          ...(!configured ? [{ href: 'https://vercel.com/gimee1/onbar/settings/environment-variables', label: 'Open Vercel environment variables', external: true }] : [])
+                          ...(!configured ? [{ href: 'https://vercel.com/gimee1/apexmarkets/settings/environment-variables', label: 'Open Vercel environment variables', external: true }] : [])
                         ]
                       );
                     }}

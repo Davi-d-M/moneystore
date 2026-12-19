@@ -207,7 +207,7 @@ export default function CustomerProfilePage() {
     const { profile, aggregate, intelligence, sessions, orders, preferences } = data;
     const whatsappPhone = profile.phone_number.replace(/\D/g, '');
     const internationalPhone = whatsappPhone.startsWith('0') ? `254${whatsappPhone.slice(1)}` : whatsappPhone;
-    const whatsappHref = `https://wa.me/${internationalPhone}?text=${encodeURIComponent('Hello, this is OnBar. We would like to follow up with you about your recent order.')}`;
+    const whatsappHref = `https://wa.me/${internationalPhone}?text=${encodeURIComponent('Hello, this is Apex Markets. We would like to follow up with you about your recent order.')}`;
 
     const formatDuration = (sec: number) => {
         const h = Math.floor(sec / 3600);

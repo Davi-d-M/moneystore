@@ -379,7 +379,7 @@ export default function LiquorOnboardingForm({
       if (missingDocuments) {
         setDocumentUploadNotice(payload.documentsUploadEmailSent
           ? 'Your secure upload link was emailed to you. Upload the remaining documents within seven days.'
-          : payload.documentsUploadWarning || 'Your application was submitted. Contact OnBar if you do not receive a secure document upload link.');
+          : payload.documentsUploadWarning || 'Your application was submitted. Contact Apex Markets if you do not receive a secure document upload link.');
       }
       setSubmitted(payload.id);
     } catch (submitError) {
@@ -395,9 +395,9 @@ export default function LiquorOnboardingForm({
         <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
         <p className="mt-5 text-xs font-black uppercase tracking-[0.2em] text-emerald-700">Application received</p>
         <h1 className="mt-2 text-3xl font-black">Your shop is in admin review</h1>
-        <p className="mt-3 text-sm leading-6 text-slate-600">Licence, identity, till-name and premises checks are not performed by an external provider here. OnBar must review the submitted documents and confirm these details before approval. Your shop is not live yet.</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">Licence, identity, till-name and premises checks are not performed by an external provider here. Apex Markets must review the submitted documents and confirm these details before approval. Your shop is not live yet.</p>
         {documentUploadNotice && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">{documentUploadNotice}</p>}
-        {submissionNotice && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">Your application is saved and you do not need to submit it again. The team notification could not be confirmed; contact OnBar support with your application reference if you do not receive a review update.</p>}
+        {submissionNotice && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">Your application is saved and you do not need to submit it again. The team notification could not be confirmed; contact Apex Markets support with your application reference if you do not receive a review update.</p>}
         {submissionWarning && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">{submissionWarning}</p>}
         {documentUploadUrl && <a href={documentUploadUrl} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-400 px-5 text-sm font-bold text-amber-900 hover:bg-amber-50">Upload missing documents</a>}
         <p className="mt-4 text-xs text-slate-500">Application reference: {submitted}</p>
@@ -410,7 +410,7 @@ export default function LiquorOnboardingForm({
     <div className="mx-auto max-w-4xl">
       <Link href="/merchant/onboarding" className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-slate-950"><ArrowLeft size={16} /> All partner applications</Link>
       <header className="mb-7 mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-slate-950"><Store /></span><div><p className="text-xs font-black uppercase tracking-[0.2em] text-amber-700">OnBar alcohol retailer</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">Shop onboarding</h1></div></div>
+        <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-slate-950"><Store /></span><div><p className="text-xs font-black uppercase tracking-[0.2em] text-amber-700">Apex Markets alcohol retailer</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">Shop onboarding</h1></div></div>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Eight steps to prepare a secure application. Submitted licence numbers are format-checked only; all identity, till, distance and licensing validation remains pending admin review.</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {steps.map((label, index) => <button key={label} type="button" onClick={() => index < step && setStep(index)} className={`rounded-xl px-2 py-3 text-left text-[10px] font-black uppercase sm:text-xs ${step === index ? 'bg-amber-400 text-slate-950' : index < step ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}><span className="block opacity-70">Step {index + 1}</span>{label}</button>)}
@@ -423,7 +423,7 @@ export default function LiquorOnboardingForm({
         </div>
         {step === 0 && <div className="space-y-4">
           <h2 className="text-xl font-black">Account and shop</h2>
-          <p className="text-sm text-slate-500">A verified OnBar account is used instead of a demo OTP. Check that the signed-in email is the one you want attached to this business.</p>
+          <p className="text-sm text-slate-500">A verified Apex Markets account is used instead of a demo OTP. Check that the signed-in email is the one you want attached to this business.</p>
           <div className={`rounded-xl p-3 text-sm ${session?.verified ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}><ShieldCheck className="mr-2 inline h-4 w-4" />{session?.verified ? `Verified account: ${session.email}` : <>Sign in and verify your OnlineBar account before submission. <Link href={signInHref} className="font-bold underline">Sign in / create account</Link>.</>}</div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input required placeholder="Registered shop name *" value={form.businessName} onChange={event => updateForm('businessName', event.target.value)} />
@@ -455,7 +455,7 @@ export default function LiquorOnboardingForm({
             <Input required type="number" step="0.5" min="0.5" max="500" placeholder="e.g. 8" value={form.deliveryRadiusKm} onChange={event => updateForm('deliveryRadiusKm', event.target.value)} className="mt-2" />
           </label>
           <p className="-mt-2 text-xs leading-relaxed text-slate-500">
-            This is the maximum distance from your shop for delivery eligibility. Your radius and shop pin are reviewed before OnBar enables delivery dispatch.
+            This is the maximum distance from your shop for delivery eligibility. Your radius and shop pin are reviewed before Apex Markets enables delivery dispatch.
           </p>
           <Input required type="number" min="0" max="100000" placeholder="Approx. metres from nearest school / worship place" value={form.distanceToSchoolMeters} onChange={event => updateForm('distanceToSchoolMeters', event.target.value)} />
           {Number(form.distanceToSchoolMeters) < 300 && form.distanceToSchoolMeters !== '' && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">This self-reported distance will be flagged for manual review.</p>}
@@ -464,7 +464,7 @@ export default function LiquorOnboardingForm({
 
         {step === 3 && <div className="space-y-4">
           <h2 className="text-xl font-black">Licences and documents</h2>
-          <p className="text-sm text-slate-500">You can continue without licence references or file uploads. Add the references if you have them; otherwise, OnBar will review the application and required licence documents before approval.</p>
+          <p className="text-sm text-slate-500">You can continue without licence references or file uploads. Add the references if you have them; otherwise, Apex Markets will review the application and required licence documents before approval.</p>
           <Input placeholder="County off-licence, e.g. NCC/OFF/2026/01482 (optional for now)" value={form.countyLicenceNumber} onChange={event => updateForm('countyLicenceNumber', event.target.value.toUpperCase())} />
           <p className="text-xs text-slate-500">If entered, format must be NCC/OFF/YYYY/12345. You can leave this blank and continue.</p>
           <Input placeholder="Nairobi online alcohol licence reference (optional for now)" value={form.onlineLicenceNumber} onChange={event => updateForm('onlineLicenceNumber', event.target.value)} />
@@ -541,11 +541,11 @@ export default function LiquorOnboardingForm({
           </div>
           <div className="space-y-2">{requiredRules.map((rule, index) => <label key={rule} className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm leading-5"><input type="checkbox" checked={acceptedRules[index]} onChange={event => setAcceptedRules(current => current.map((value, i) => i === index ? event.target.checked : value))} className="mt-1 h-4 w-4 shrink-0 accent-amber-500" />{rule}</label>)}</div>
           <Input required placeholder="Type your full name as signature" value={form.signature} onChange={event => updateForm('signature', event.target.value)} />
-          <p className="text-xs leading-5 text-slate-500">Rule settings are recorded as your requested operating configuration; OnBar may adjust them after legal and compliance review.</p>
+          <p className="text-xs leading-5 text-slate-500">Rule settings are recorded as your requested operating configuration; Apex Markets may adjust them after legal and compliance review.</p>
         </div>}
 
         {step === 7 && <div className="space-y-5">
-          <div><h2 className="text-xl font-black">Review and submit</h2><p className="mt-1 text-sm text-slate-500">Submitting sends this application to the existing OnBar admin review queue. It does not publish your products or activate orders.</p></div>
+          <div><h2 className="text-xl font-black">Review and submit</h2><p className="mt-1 text-sm text-slate-500">Submitting sends this application to the existing Apex Markets admin review queue. It does not publish your products or activate orders.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">{[
             ['Business', form.businessName],
             ['Owner', form.ownerName],

@@ -571,7 +571,7 @@ export default function MerchantOnboarding() {
       } catch {
         if (active) {
           setCatalogOptions([]);
-          setCatalogError('The goods list could not be loaded. You can still submit your application and update your goods with OnBar later.');
+          setCatalogError('The goods list could not be loaded. You can still submit your application and update your goods with Apex Markets later.');
         }
       } finally {
         if (active) setCatalogLoading(false);
@@ -888,13 +888,13 @@ export default function MerchantOnboarding() {
           </div>
           <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-600">
             {documentsMayBeDeferred && requiredDocumentTypes.some(type => !documents[type])
-              ? 'Your business details are with OnBar. The team will send you a secure link to upload the remaining documents; the link stays valid for seven days after it is issued. Approval and activation wait until verification is complete.'
-              : 'OnBar will review your business details and documents. A merchant ID is assigned after approval. Your business will not become active automatically.'}
+              ? 'Your business details are with Apex Markets. The team will send you a secure link to upload the remaining documents; the link stays valid for seven days after it is issued. Approval and activation wait until verification is complete.'
+              : 'Apex Markets will review your business details and documents. A merchant ID is assigned after approval. Your business will not become active automatically.'}
           </p>
           {submittedApplicationId && <p className="mt-4 text-xs font-semibold text-slate-500">Application reference: {submittedApplicationId}</p>}
           {submissionNotice && (
             <p className="mx-auto mt-4 max-w-md rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">
-              Your application is saved and you do not need to submit it again. The team notification could not be confirmed; contact OnBar support with your application reference if you do not receive a review update.
+              Your application is saved and you do not need to submit it again. The team notification could not be confirmed; contact Apex Markets support with your application reference if you do not receive a review update.
             </p>
           )}
           {submissionWarning && <p className="mx-auto mt-4 max-w-md rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-950">{submissionWarning}</p>}
@@ -902,7 +902,7 @@ export default function MerchantOnboarding() {
             <div className="mx-auto mt-4 max-w-md rounded-2xl border border-slate-200 bg-slate-50 p-5 text-left">
               <p className="text-sm font-bold text-slate-900">What happens next</p>
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-600">
-                <li>The OnBar team reviews the business details, proposed goods and required documents.</li>
+                <li>The Apex Markets team reviews the business details, proposed goods and required documents.</li>
                 <li>If anything is missing or needs correction, the team contacts you and can send a secure document-upload link that stays valid for seven days.</li>
                 <li>Approval is only possible after required compliance documents are present and current. An approved application receives a merchant ID and can access the Partner Workspace.</li>
               </ol>
@@ -925,7 +925,7 @@ export default function MerchantOnboarding() {
               Track from my OnlineBar account
             </Link>
           )}
-          <Link href="/" className="mt-8 inline-flex text-sm font-bold text-primary hover:underline">Return to OnBar</Link>
+          <Link href="/" className="mt-8 inline-flex text-sm font-bold text-primary hover:underline">Return to Apex Markets</Link>
         </Card>
       </main>
     );
@@ -964,8 +964,8 @@ export default function MerchantOnboarding() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10 text-primary">
             <Store size={30} />
           </div>
-          <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">OnBar Partner Network</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Apply to sell or fulfil with OnBar</h1>
+          <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">Apex Markets Partner Network</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Apply to sell or fulfil with Apex Markets</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-slate-600">
             Choose the partner lane that matches what you actually offer: alcohol, prepared food, street food, wholesale supply, or delivery. We review your documents before activation.
           </p>
@@ -1035,14 +1035,14 @@ export default function MerchantOnboarding() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
             <div>
               <p className="font-bold text-emerald-950">
-                Step owner: {invitation.stepOwners?.[onboardingStages[step]] === 'admin' ? 'OnBar team' : 'Merchant'}
+                Step owner: {invitation.stepOwners?.[onboardingStages[step]] === 'admin' ? 'Apex Markets team' : 'Merchant'}
               </p>
               <p className="mt-1 text-xs leading-5 text-emerald-900">
                 {invitation.stepOwners?.[onboardingStages[step]] === invitation.editorRole
                   ? 'Draft progress autosaves after you accept the draft notice. For reliable shared editing, only one person should edit at a time. Documents must be selected again if you leave before submitting.'
                   : step === onboardingStages.length - 1 && invitation.editorRole === 'merchant'
                     ? 'Your team prepared this section. Review it, upload any outstanding documents, accept the privacy notice, and submit when it is accurate.'
-                    : `This section is assigned to ${invitation.stepOwners?.[onboardingStages[step]] === 'admin' ? 'the OnBar team' : 'the merchant'}. Open the link using that person's account to edit it.`}
+                    : `This section is assigned to ${invitation.stepOwners?.[onboardingStages[step]] === 'admin' ? 'the Apex Markets team' : 'the merchant'}. Open the link using that person's account to edit it.`}
               </p>
               {draftSaveError ? (
                 <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{draftSaveError}</p>
@@ -1059,7 +1059,7 @@ export default function MerchantOnboarding() {
                   className="mt-1 h-4 w-4 shrink-0 accent-primary"
                 />
                 <span>
-                  I understand that this private application saves business details and selected goods so the merchant and authorized OnBar onboarding staff can resume it. Uploaded files are not saved as draft attachments; they must be selected again before submission. The merchant must still review the privacy notice and personally confirm before submission.
+                  I understand that this private application saves business details and selected goods so the merchant and authorized Apex Markets onboarding staff can resume it. Uploaded files are not saved as draft attachments; they must be selected again before submission. The merchant must still review the privacy notice and personally confirm before submission.
                 </span>
               </label>
             </div>
@@ -1123,9 +1123,9 @@ export default function MerchantOnboarding() {
                     <div className="mt-4 border-t border-emerald-200 pt-3">
                       <p className="text-xs font-bold text-emerald-900">
                         {invitation.onboardingMode === 'admin_assisted'
-                          ? 'OnBar prepares the details; the merchant reviews and submits.'
+                          ? 'Apex Markets prepares the details; the merchant reviews and submits.'
                           : invitation.onboardingMode === 'shared'
-                            ? 'OnBar and the merchant complete the assigned sections together.'
+                            ? 'Apex Markets and the merchant complete the assigned sections together.'
                             : 'The merchant completes the application themselves.'}
                       </p>
                       {invitation.stepOwners && (
@@ -1133,7 +1133,7 @@ export default function MerchantOnboarding() {
                           {onboardingStages.map((stage, index) => (
                             <li key={stage}>
                               {['Business details', 'Contact & location', 'Operations', 'Goods & documents'][index]}: {
-                                invitation.stepOwners?.[stage] === 'admin' ? 'OnBar team' : 'Merchant'
+                                invitation.stepOwners?.[stage] === 'admin' ? 'Apex Markets team' : 'Merchant'
                               }
                             </li>
                           ))}
@@ -1172,7 +1172,7 @@ export default function MerchantOnboarding() {
                       className="mt-1 h-4 w-4 shrink-0 accent-primary"
                     />
                     <span>
-                      Help us improve this form by sharing step timing and repeated-click counts with the OnBar team. We do not record what you type. This is optional and does not affect your application.
+                      Help us improve this form by sharing step timing and repeated-click counts with the Apex Markets team. We do not record what you type. This is optional and does not affect your application.
                     </span>
                   </label>
                   {invitation.onboardingMode && draftSaveError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{draftSaveError}</p>}
@@ -1316,7 +1316,7 @@ export default function MerchantOnboarding() {
             <section className="space-y-5">
               <div>
                 <h2 className="text-xl font-black uppercase text-slate-900">Goods you can offer</h2>
-                <p className="mt-1 text-sm text-slate-500">Choose the items you stock or are willing to sell through OnBar. This helps the review team understand your product mix.</p>
+                <p className="mt-1 text-sm text-slate-500">Choose the items you stock or are willing to sell through Apex Markets. This helps the review team understand your product mix.</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -1388,18 +1388,18 @@ export default function MerchantOnboarding() {
                   </>
                 )}
               </div>
-              <p className="text-xs leading-5 text-slate-500">These are your proposed selling prices. OnBar can complete this step when it is assigned to the admin team. The customer-facing catalogue price is managed separately by OnBar in the product catalogue. Neither goods nor prices go live until review and approval; actual available stock is recorded in your inventory after approval.</p>
+              <p className="text-xs leading-5 text-slate-500">These are your proposed selling prices. Apex Markets can complete this step when it is assigned to the admin team. The customer-facing catalogue price is managed separately by Apex Markets in the product catalogue. Neither goods nor prices go live until review and approval; actual available stock is recorded in your inventory after approval.</p>
               <div>
                 <h2 className="text-xl font-black uppercase text-slate-900">Documents & compliance</h2>
                 <p className="mt-1 text-sm text-slate-500">The exact checklist depends on business type and county. Documents are private and only shared with authorized reviewers.</p>
               </div>
               {documentsMayBeDeferred && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-                  You can submit now and upload outstanding documents later using a secure link from the OnBar team. The link stays valid for seven days after it is issued. Your merchant account cannot be approved or activated until all required documents are verified.
+                  You can submit now and upload outstanding documents later using a secure link from the Apex Markets team. The link stays valid for seven days after it is issued. Your merchant account cannot be approved or activated until all required documents are verified.
                 </div>
               )}
               {requirementsLoading && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Loading the checklist for this business type and county...</p>}
-              {!requirementsLoading && requirementsLoaded && requirements.length === 0 && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">No documents are configured for this application. Contact OnBar before submitting.</p>}
+              {!requirementsLoading && requirementsLoaded && requirements.length === 0 && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">No documents are configured for this application. Contact Apex Markets before submitting.</p>}
               {requirements.map(requirement => {
                 const type = requirement.type;
                 return (
@@ -1444,7 +1444,7 @@ export default function MerchantOnboarding() {
               </div>
               <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-xs leading-5 text-slate-600">
                 <input type="checkbox" checked={privacyAcknowledged} onChange={event => setPrivacyAcknowledged(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
-                <span>I have read the <Link href="/privacy" target="_blank" className="font-bold underline">privacy notice</Link> and understand that OnBar will use these business details and documents to assess this application, communicate about verification, and maintain necessary compliance records. {journeyAnalyticsEnabled && invitation ? 'I also chose to share onboarding step timing and repeated-click counts; field values are not recorded. ' : ''}This is not consent to marketing.</span>
+                <span>I have read the <Link href="/privacy" target="_blank" className="font-bold underline">privacy notice</Link> and understand that Apex Markets will use these business details and documents to assess this application, communicate about verification, and maintain necessary compliance records. {journeyAnalyticsEnabled && invitation ? 'I also chose to share onboarding step timing and repeated-click counts; field values are not recorded. ' : ''}This is not consent to marketing.</span>
               </label>
               {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
               <div className="sticky bottom-3 z-20 -mx-2 rounded-2xl border border-primary/15 bg-white/95 p-3 shadow-xl shadow-slate-900/10 backdrop-blur sm:-mx-0 sm:p-4">
@@ -1470,7 +1470,7 @@ export default function MerchantOnboarding() {
         </fieldset>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          Need help? <Link className="font-bold underline" href="/contact">Contact OnBar support</Link>
+          Need help? <Link className="font-bold underline" href="/contact">Contact Apex Markets support</Link>
           <span className="mx-1">•</span> <Link className="font-bold underline" href="/privacy">Privacy information</Link>
         </p>
         <div className="mt-3 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">

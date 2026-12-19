@@ -149,7 +149,7 @@ export default function AdminBroadcastPage() {
             setStatus({
                 type: 'success',
                 text: channel === 'in_app'
-                    ? `Delivered to ${data.count} opted-in customers in their Onbar inbox.`
+                    ? `Delivered to ${data.count} opted-in customers in their Apex Markets inbox.`
                     : waitlistLaunchSelected
                         ? `Waitlist launch email with the mystery-gift offer sent to ${data.count} opted-in waitlist members.`
                         : `Email campaign delivered to ${data.count} ${emailAudience === 'waitlist' ? 'consented waitlist members' : 'newsletter subscribers'}.`

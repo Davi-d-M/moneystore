@@ -24,6 +24,7 @@
 DO $$
 DECLARE
     financial_ledger_kind TEXT;
+    financial_ledger_has_rows BOOLEAN;
 BEGIN
     SELECT c.relkind::TEXT
     INTO financial_ledger_kind
@@ -33,8 +34,25 @@ BEGIN
       AND c.relname = 'financial_ledger';
 
     IF financial_ledger_kind = 'v' THEN
-        RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger is a view, not a table.'
-            USING HINT = 'Do not drop it blindly. Use a new empty Supabase project or inspect the view and migrate its underlying ledger safely first.';
+        IF to_regclass('public.financial_ledger_legacy_view') IS NOT NULL THEN
+            RAISE EXCEPTION 'Cannot preserve public.financial_ledger: public.financial_ledger_legacy_view already exists.';
+        END IF;
+
+        EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.financial_ledger LIMIT 1)'
+        INTO financial_ledger_has_rows;
+
+        IF financial_ledger_has_rows THEN
+            RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger is a non-empty view.'
+                USING HINT = 'No changes were made. Inspect the view definition and migrate its rows before installing the ledger table.';
+        END IF;
+
+        ALTER VIEW public.financial_ledger RENAME TO financial_ledger_legacy_view;
+        RAISE NOTICE 'Preserved empty view as public.financial_ledger_legacy_view.';
+    ELSIF financial_ledger_kind IS NOT NULL
+          AND financial_ledger_kind NOT IN ('r', 'p') THEN
+        RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger has unsupported relation kind %.',
+            financial_ledger_kind
+            USING HINT = 'No changes were made. Replace it with a table or inspect the existing relation before installing.';
     END IF;
 END;
 $$;
@@ -285,6 +303,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
 );
 
 ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS session_id TEXT,
     ADD COLUMN IF NOT EXISTS attribution_id TEXT,
     ADD COLUMN IF NOT EXISTS captured_by TEXT,
     ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMP WITH TIME ZONE,
@@ -319,6 +338,9 @@ CREATE TABLE IF NOT EXISTS public.reviews (
     is_hidden BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.reviews
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS public.food_addons (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -970,10 +992,22 @@ CREATE TABLE IF NOT EXISTS public.customer_sessions (
 );
 
 ALTER TABLE public.customer_sessions
+    ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS anonymous_id TEXT,
+    ADD COLUMN IF NOT EXISTS source_channel TEXT,
+    ADD COLUMN IF NOT EXISTS entry_page TEXT,
+    ADD COLUMN IF NOT EXISTS current_page TEXT,
+    ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ADD COLUMN IF NOT EXISTS total_active_time_sec INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS active_time_tracking_started_at TIMESTAMPTZ DEFAULT now(),
     ADD COLUMN IF NOT EXISTS active_heartbeat_count BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS daily_active_time_sec INTEGER NOT NULL DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS daily_active_date DATE;
+    ADD COLUMN IF NOT EXISTS daily_active_date DATE,
+    ADD COLUMN IF NOT EXISTS device_info JSONB NOT NULL DEFAULT '{}'::JSONB,
+    ADD COLUMN IF NOT EXISTS session_status TEXT NOT NULL DEFAULT 'ACTIVE',
+    ADD COLUMN IF NOT EXISTS cart_value NUMERIC NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS public.customer_intelligence (
     user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -1040,7 +1074,7 @@ SELECT
     (SELECT count(*) FROM public.analytics_events WHERE event_name = 'REFERRAL_CLICK' AND payload->>'ref' = p.referral_code) as clicks,
     (SELECT count(*) FROM public.orders WHERE referred_by_code = p.referral_code) as conversions,
     (SELECT COALESCE(sum(total_price), 0) FROM public.orders WHERE referred_by_code = p.referral_code) as total_revenue,
-    p.wallet_balance as available_earnings,
+    p.wallet_balance::NUMERIC(12,2) as available_earnings,
     (SELECT COALESCE(sum(amount), 0) FROM public.financial_ledger fl JOIN public.orders o ON fl.order_id::TEXT = o.id::TEXT WHERE o.referred_by_code = p.referral_code AND fl.entry_type = 'AFFILIATE_COMMISSION' AND fl.is_reconciled = false) as pending_earnings,
     (SELECT max(created_at) FROM public.orders WHERE referred_by_code = p.referral_code) as last_conversion_at
 FROM public.profiles p
@@ -1110,14 +1144,14 @@ LANGUAGE SQL
 STABLE
 AS $$
     SELECT
-        round(o.latitude, 3) AS latitude,
-        round(o.longitude, 3) AS longitude,
+        round(o.latitude::NUMERIC, 3) AS latitude,
+        round(o.longitude::NUMERIC, 3) AS longitude,
         count(*)::BIGINT AS order_count
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 CREATE VIEW public.behavioral_intelligence_pulse AS
@@ -1380,9 +1414,9 @@ NOTIFY pgrst, 'reload schema';
 
 -- END FINAL_ESTABLISHMENT_SQL.sql
 
--- BEGIN ONBAR_EXISTING_PROJECT_ALL_IN_ONE.sql
+-- BEGIN APEX_MARKETS_EXISTING_PROJECT_ALL_IN_ONE.sql
 
--- ONBAR ALL-IN-ONE ADDITIVE MIGRATION
+-- APEX MARKETS ALL-IN-ONE ADDITIVE MIGRATION
 -- For an existing project where FINAL_ESTABLISHMENT_SQL.sql has already been applied.
 -- Run this entire file once in the Supabase SQL Editor. All changes run in one transaction.
 -- For a brand-new project, apply FINAL_ESTABLISHMENT_SQL.sql first.
@@ -1844,12 +1878,12 @@ RETURNS TABLE(latitude NUMERIC, longitude NUMERIC, order_count BIGINT)
 LANGUAGE SQL
 STABLE
 AS $$
-    SELECT round(o.latitude, 3), round(o.longitude, 3), count(*)::BIGINT
+    SELECT round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3), count(*)::BIGINT
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 -- ===== GOVERNANCE_MIGRATION.sql =====
@@ -2592,7 +2626,7 @@ SELECT
         - (SELECT COALESCE(sum(ap.amount), 0) FROM public.affiliate_payouts ap
             WHERE ap.profile_id = p.id
               AND lower(COALESCE(ap.status, '')) IN ('requested', 'pending', 'approved', 'processing', 'paid'))
-    ) AS available_earnings,
+    )::NUMERIC(12,2) AS available_earnings,
     (SELECT COALESCE(sum(o.total_price), 0) * COALESCE(NULLIF(a.commission_rate_override, 0), 5) / 100
         FROM public.orders o
         WHERE o.referred_by_code = p.referral_code
@@ -2885,6 +2919,9 @@ REVOKE ALL ON FUNCTION public.get_behavioral_metrics() FROM PUBLIC, anon, authen
 GRANT EXECUTE ON FUNCTION public.get_behavioral_metrics() TO service_role;
 
 -- ===== DEMAND_INTELLIGENCE_MIGRATION.sql =====
+ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS session_id TEXT;
+
 -- Stores only a customer-approved area; exact browser coordinates are never persisted here.
 CREATE TABLE IF NOT EXISTS public.customer_location_preferences (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -2936,6 +2973,7 @@ CREATE TABLE IF NOT EXISTS public.market_waitlist (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT market_waitlist_notification_consent_check CHECK (notification_consent = true)
 );
+ALTER TABLE public.market_waitlist ADD COLUMN IF NOT EXISTS full_name TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS market_waitlist_email_area_uidx
     ON public.market_waitlist (lower(email), lower(city), lower(area));
@@ -3065,7 +3103,7 @@ metrics AS (
          WHERE (pref.country, pref.county, pref.city, pref.area) = (loc.country, loc.county, loc.city, loc.area)
            AND prof.created_at >= b.since_at
         ) AS new_signups,
-        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id))
+        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.customer_sessions sess
          LEFT JOIN public.customer_location_preferences pref
            ON pref.id = sess.location_preference_id
@@ -3103,7 +3141,7 @@ metrics AS (
         ) AS previous_waitlist_signups,
         (SELECT count(*)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -3124,7 +3162,7 @@ metrics AS (
         ) AS orders,
         (SELECT count(DISTINCT coalesce(ord.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -3145,7 +3183,7 @@ metrics AS (
         ) AS converted_customers,
         (SELECT coalesce(sum(ord.total_price), 0)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -5900,7 +5938,7 @@ CREATE INDEX IF NOT EXISTS buzz_updates_buzz_created_idx
 
 COMMIT;
 
--- END ONBAR_EXISTING_PROJECT_ALL_IN_ONE.sql
+-- END APEX_MARKETS_EXISTING_PROJECT_ALL_IN_ONE.sql
 
 -- BEGIN SECURITY_HARDENING_MIGRATION.sql
 
@@ -5996,7 +6034,9 @@ DROP POLICY IF EXISTS analytics_events_insert_public ON public.analytics_events;
 CREATE POLICY analytics_events_insert_public ON public.analytics_events
     FOR INSERT TO anon, authenticated WITH CHECK (true);
 
-ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.reviews
+    ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.reviews TO anon, authenticated;
@@ -6726,12 +6766,12 @@ RETURNS TABLE(latitude NUMERIC, longitude NUMERIC, order_count BIGINT)
 LANGUAGE SQL
 STABLE
 AS $$
-    SELECT round(o.latitude, 3), round(o.longitude, 3), count(*)::BIGINT
+    SELECT round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3), count(*)::BIGINT
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_completed_order_summary() TO service_role;
@@ -7005,6 +7045,9 @@ BEGIN
 END;
 $$;
 
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS session_id TEXT;
+
 ALTER TABLE public.customer_sessions
   ADD COLUMN IF NOT EXISTS analytics_consent BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS analytics_consent_updated_at TIMESTAMPTZ,
@@ -7071,7 +7114,7 @@ BEGIN
         e.payload,
         e.created_at
       FROM public.analytics_events e
-      JOIN eligible_sessions s ON s.id = e.session_id
+      JOIN eligible_sessions s ON s.id::TEXT = e.session_id::TEXT
       WHERE e.created_at >= p_from
         AND e.created_at < p_until
     ),
@@ -7081,12 +7124,12 @@ BEGIN
         count(*) FILTER (WHERE e.event_name = 'PAGE_VIEW') AS page_views,
         count(*) FILTER (WHERE e.event_name = 'UI_INTERACTION') AS interactive_clicks
       FROM eligible_sessions s
-      LEFT JOIN event_scope e ON e.session_id = s.id
+      LEFT JOIN event_scope e ON e.session_id::TEXT = s.id::TEXT
       GROUP BY s.id
     ),
     session_visitors AS (
       SELECT
-        COALESCE(s.user_id::TEXT, s.anonymous_id, s.id) AS visitor_key,
+        COALESCE(s.user_id::TEXT, s.anonymous_id, s.id::TEXT) AS visitor_key,
         count(*) AS sessions
       FROM eligible_sessions s
       GROUP BY 1
@@ -7101,7 +7144,7 @@ BEGIN
         s.campaign,
         o.created_at
       FROM public.orders o
-      JOIN eligible_sessions s ON s.id = o.session_id
+      JOIN eligible_sessions s ON s.id::TEXT = o.session_id::TEXT
       WHERE o.created_at >= p_from
         AND o.created_at < p_until
         AND lower(COALESCE(o.status, '')) IN ('paid', 'delivered')
@@ -7221,7 +7264,7 @@ BEGIN
     summary AS (
       SELECT
         count(*) AS sessions,
-        count(DISTINCT COALESCE(s.user_id::TEXT, s.anonymous_id, s.id)) AS visitors,
+        count(DISTINCT COALESCE(s.user_id::TEXT, s.anonymous_id, s.id::TEXT)) AS visitors,
         (SELECT count(*) FROM session_visitors WHERE sessions > 1) AS returning_visitors,
         COALESCE((SELECT count(*) FROM event_scope e WHERE e.event_name = 'PAGE_VIEW'), 0) AS page_views,
         count(*) FILTER (WHERE COALESCE(se.page_views, 0) > 0) AS page_view_sessions,
@@ -7238,7 +7281,7 @@ BEGIN
         count(*) FILTER (WHERE COALESCE(se.page_views, 0) = 1) AS single_page_sessions
       FROM eligible_sessions s
       LEFT JOIN session_events se ON se.id = s.id
-      LEFT JOIN session_dwell sd ON sd.session_id = s.id
+      LEFT JOIN session_dwell sd ON sd.session_id::TEXT = s.id::TEXT
     )
     SELECT jsonb_build_object(
       'summary', (

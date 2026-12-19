@@ -83,7 +83,7 @@ async function getUploadContext(token: string) {
     return { error: 'This application is no longer accepting document uploads.', status: 410 as const };
   }
   if (application.documents_due_at && new Date(application.documents_due_at).getTime() <= Date.now()) {
-    return { error: 'The seven-day document completion window has expired. Contact OnBar to request a new secure upload link.', status: 410 as const };
+    return { error: 'The seven-day document completion window has expired. Contact Apex Markets to request a new secure upload link.', status: 410 as const };
   }
   const { data: configuredRequirements, error: requirementsError } = await database.from('merchant_document_requirements')
     .select('id, business_type, county, document_type, label, is_required, is_active')

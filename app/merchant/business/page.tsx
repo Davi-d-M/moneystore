@@ -237,7 +237,7 @@ export default function MerchantBusinessPage() {
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-300/30 bg-emerald-300/5 p-5">
               <div>
                 <h2 className="font-black">Locations and onboarding</h2>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-white/60">Every new branch submits its own address, goods, opening hours, and required licences. OnBar reviews it before it can go live.</p>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-white/60">Every new branch submits its own address, goods, opening hours, and required licences. Apex Markets reviews it before it can go live.</p>
               </div>
               <button
                 onClick={addLocation}

@@ -592,7 +592,7 @@ export async function POST(request: Request) {
       await sendTransactionalEmail({
         from: emailConfig.from,
         to: application.email,
-        subject: `Documents needed to complete ${application.business_name}'s OnBar application`,
+        subject: `Documents needed to complete ${application.business_name}'s Apex Markets application`,
         text: `Please securely upload the remaining documents for ${application.business_name} using this link within seven days: ${uploadUrl}`,
         html: `<p>Please securely upload the remaining documents for <strong>${escapeHtml(application.business_name)}</strong> using the link below within seven days.</p><p><a href="${escapeHtml(uploadUrl)}">Upload documents securely</a></p>`,
         idempotencyKey: `merchant-document-upload-${application.id}-${tokenHash.slice(0, 16)}`

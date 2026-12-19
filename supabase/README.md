@@ -338,7 +338,7 @@ order, while preserving merchants that already hold a reservation for that
 order. The approved catalog is filtered to the merchant's business category.
 Merchants can submit updated proposed prices for products already in their
 approved catalog; these proposals are audited and remain non-customer-facing
-until OnBar reviews them. No second stock table is created.
+until Apex Markets reviews them. No second stock table is created.
 Web push uses the phone's normal notification behavior and cannot provide a
 reliable looping lock-screen alarm; native Android alert support remains a
 separate rollout step. Test on staging with real devices and provider accounts
@@ -653,7 +653,7 @@ issuing production links.
 
 The two seller application forms use separate review queues:
 
-- OnBar partners submit at `/merchant/onboarding`, appear in
+- Apex Markets partners submit at `/merchant/onboarding`, appear in
   `merchant_applications`, and are reviewed at `/lord/merchants`. Approval
   emails the account-protected `/vendor` entry link.
 - Market boutiques submit at `/merchant/register`, appear in
@@ -714,9 +714,9 @@ reached the recipient's mail server or inbox. Point the provider webhook at
 Wave I/II/III configuration, audited admin controls, transactional reservation
 gates, and the server-side availability query support public event listings.
 The publishing migration installs the owner-only event publish/pause RPC used
-by OnBar Admin. It validates approved organizer status, future event dates,
+by Apex Markets Admin. It validates approved organizer status, future event dates,
 venue details and an available active ticket wave before making an event public.
-The venue-location migration adds the OnBar Admin map pin and public entrance,
+The venue-location migration adds the Apex Markets Admin map pin and public entrance,
 parking, and transit guidance fields. Apply it before deploying code that reads
 or writes those fields. The email-delivery migration installs a service-role-only
 delivery ledger and lease-based claim/finish functions so payment callbacks and

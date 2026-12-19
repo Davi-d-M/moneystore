@@ -1,3 +1,6 @@
+ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS session_id TEXT;
+
 -- Stores only a customer-approved area; exact browser coordinates are never persisted here.
 CREATE TABLE IF NOT EXISTS public.customer_location_preferences (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -179,7 +182,7 @@ metrics AS (
          WHERE (pref.country, pref.county, pref.city, pref.area) = (loc.country, loc.county, loc.city, loc.area)
            AND prof.created_at >= b.since_at
         ) AS new_signups,
-        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id))
+        (SELECT count(DISTINCT coalesce(sess.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.customer_sessions sess
          LEFT JOIN public.customer_location_preferences pref
            ON pref.id = sess.location_preference_id
@@ -217,7 +220,7 @@ metrics AS (
         ) AS previous_waitlist_signups,
         (SELECT count(*)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -238,7 +241,7 @@ metrics AS (
         ) AS orders,
         (SELECT count(DISTINCT coalesce(ord.user_id::TEXT, sess.anonymous_id, sess.id::TEXT))
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref
@@ -259,7 +262,7 @@ metrics AS (
         ) AS converted_customers,
         (SELECT coalesce(sum(ord.total_price), 0)
          FROM public.orders ord
-         LEFT JOIN public.customer_sessions sess ON sess.id = ord.session_id
+         LEFT JOIN public.customer_sessions sess ON sess.id::TEXT = ord.session_id::TEXT
          LEFT JOIN LATERAL (
              SELECT pref.country, pref.county, pref.city, pref.area
              FROM public.customer_location_preferences pref

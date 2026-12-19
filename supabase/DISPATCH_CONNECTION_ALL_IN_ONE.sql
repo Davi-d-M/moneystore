@@ -2289,12 +2289,12 @@ RETURNS TABLE(latitude NUMERIC, longitude NUMERIC, order_count BIGINT)
 LANGUAGE SQL
 STABLE
 AS $$
-    SELECT round(o.latitude, 3), round(o.longitude, 3), count(*)::BIGINT
+    SELECT round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3), count(*)::BIGINT
     FROM public.orders o
     WHERE lower(o.status) IN ('paid', 'delivered')
       AND o.latitude BETWEEN -90 AND 90
       AND o.longitude BETWEEN -180 AND 180
-    GROUP BY round(o.latitude, 3), round(o.longitude, 3);
+    GROUP BY round(o.latitude::NUMERIC, 3), round(o.longitude::NUMERIC, 3);
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_completed_order_summary() TO service_role;

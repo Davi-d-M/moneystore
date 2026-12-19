@@ -364,7 +364,7 @@ export default function MobileWidgetCommand() {
                                         <Input
                                             value={editing.deep_link || ''}
                                             onChange={e => setEditing({...editing, deep_link: e.target.value})}
-                                            placeholder="onbar://..."
+                                            placeholder="apexmarkets://..."
                                             className="h-12 rounded-xl bg-slate-50 border-slate-100 text-xs font-mono"
                                         />
                                     </div>

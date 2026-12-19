@@ -19,8 +19,8 @@ interface SavedLocation extends Omit<LocationArea, 'latitude' | 'longitude'> {
 const DECISION_KEY = 'onbar_location_prompt_answered';
 const LOCATION_KEY = 'onbar_area_preference';
 const PROMPT_SHOWN_KEY = 'onbar_location_prompt_shown';
-const EXACT_LOCATION_SHARE_EVENT = 'onbar:share-exact-location';
-const OPEN_LOCATION_PREFERENCES_EVENT = 'onbar:open-location-preferences';
+const EXACT_LOCATION_SHARE_EVENT = 'apex:share-exact-location';
+const OPEN_LOCATION_PREFERENCES_EVENT = 'apex:open-location-preferences';
 
 function getPreciseBrowserLocation(): Promise<{ latitude: number; longitude: number; accuracyM: number }> {
   return new Promise((resolve, reject) => {

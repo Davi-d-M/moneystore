@@ -35,7 +35,7 @@ function getRole(pathname: string | null): AppRole | null {
 export default function RoleAppInstaller() {
   const pathname = usePathname();
   const role = getRole(pathname);
-  const isOnBarMerchant = role === 'merchant' && pathname === '/merchant/network';
+  const isApexMarketsMerchant = role === 'merchant' && pathname === '/merchant/network';
   const [promptEvent, setPromptEvent] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = React.useState(false);
   const [ios, setIos] = React.useState(false);
@@ -70,12 +70,12 @@ export default function RoleAppInstaller() {
       try {
         const token = role === 'rider'
           ? localStorage.getItem('ob_rider_token')
-          : isOnBarMerchant
+          : isApexMarketsMerchant
             ? (await supabase?.auth.getSession())?.data.session?.access_token
             : (await marketSupabase?.auth.getSession())?.data.session?.access_token;
         if (!token) return;
         const query = new URLSearchParams({ role });
-        if (isOnBarMerchant) query.set('workspace', 'onbar');
+        if (isApexMarketsMerchant) query.set('workspace', 'apexmarkets');
         const response = await fetch(`/api/app-install/access?${query}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store'
@@ -92,7 +92,7 @@ export default function RoleAppInstaller() {
     }
     void checkAccess();
     return () => { active = false; window.removeEventListener('beforeinstallprompt', onPrompt); };
-  }, [isOnBarMerchant, role]);
+  }, [isApexMarketsMerchant, role]);
 
   if (!role || standalone || !visible) return null;
   const config = appConfig[role];

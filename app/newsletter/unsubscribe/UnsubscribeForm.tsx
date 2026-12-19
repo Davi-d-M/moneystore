@@ -40,7 +40,7 @@ export default function UnsubscribeForm({ token }: { token: string }) {
                     </h1>
                     <p className="text-sm leading-relaxed text-slate-500">
                         {done
-                            ? 'You will no longer receive Onbar marketing emails. Essential order and account updates are unchanged.'
+                            ? 'You will no longer receive Apex Markets marketing emails. Essential order and account updates are unchanged.'
                             : 'Confirm to stop receiving Online Bar marketing emails. Essential order and account updates are unchanged.'}
                     </p>
                 </div>

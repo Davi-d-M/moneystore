@@ -406,7 +406,7 @@ export default function Header() {
 
   const openLocationPreferences = () => {
     setIsMobileOpen(false);
-    window.dispatchEvent(new Event('onbar:open-location-preferences'));
+    window.dispatchEvent(new Event('apex:open-location-preferences'));
   };
 
   const navItems = [

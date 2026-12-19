@@ -517,8 +517,8 @@ export default function VendorOnboardingPage() {
   }), [agents, leads]);
 
   const modeNames: Record<OnboardingMode, string> = {
-    admin_assisted: 'OnBar prepares the application; you review and submit it.',
-    shared: 'OnBar and your team will complete the assigned sections together.',
+    admin_assisted: 'Apex Markets prepares the application; you review and submit it.',
+    shared: 'Apex Markets and your team will complete the assigned sections together.',
     merchant_self_serve: 'Complete the application yourself using the secure link.'
   };
   const messagePhone = selectedLead?.whatsapp || selectedLead?.phone || '';
@@ -801,14 +801,14 @@ export default function VendorOnboardingPage() {
                       }))}
                       className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs"
                     >
-                      <option value="admin">OnBar team</option>
+                      <option value="admin">Apex Markets team</option>
                       <option value="merchant">Merchant</option>
                     </select>
                   </label>
                 ))}
               </div>
               <p className="mt-3 text-xs leading-5 text-slate-600">
-                If Catalogue &amp; documents is assigned to OnBar, your team can choose the goods and enter each proposed merchant selling price. Customer-facing catalogue prices are managed separately in the <Link href="/lord/upload" className="font-bold text-primary underline">product catalogue</Link>; submitted offers still require merchant review and approval before activation.
+                If Catalogue &amp; documents is assigned to Apex Markets, your team can choose the goods and enter each proposed merchant selling price. Customer-facing catalogue prices are managed separately in the <Link href="/lord/upload" className="font-bold text-primary underline">product catalogue</Link>; submitted offers still require merchant review and approval before activation.
               </p>
               {selectedLead.invite_application_id && (
                 <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">

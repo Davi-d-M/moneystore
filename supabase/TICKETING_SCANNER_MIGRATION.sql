@@ -1,4 +1,4 @@
--- Event-scoped staff access and server-enforced admission checks for the OnBar scanner.
+-- Event-scoped staff access and server-enforced admission checks for the Apex Markets scanner.
 -- Apply after TICKETING_CORE_MIGRATION.sql.
 
 BEGIN;

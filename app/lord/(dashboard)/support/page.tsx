@@ -466,7 +466,7 @@ export default function SupportCaseManagement() {
                                 className={`flex ${message.senderRole === 'admin' ? 'justify-end' : 'justify-start'}`}
                             >
                                 <div className={`max-w-[85%] p-5 rounded-2xl shadow-sm text-sm leading-relaxed ${message.senderRole === 'admin' ? 'bg-primary text-white' : 'bg-white border border-slate-100 text-slate-700'}`}>
-                                    <p className="mb-2 text-[9px] font-black uppercase tracking-widest opacity-70">{message.senderRole === 'admin' ? `OnBar · ${message.senderName}` : message.senderName} · {new Date(message.createdAt).toLocaleString()}</p>
+                                    <p className="mb-2 text-[9px] font-black uppercase tracking-widest opacity-70">{message.senderRole === 'admin' ? `Apex Markets · ${message.senderName}` : message.senderName} · {new Date(message.createdAt).toLocaleString()}</p>
                                     <p className="whitespace-pre-wrap">{message.body}</p>
                                 </div>
                             </div>)}

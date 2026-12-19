@@ -28,7 +28,7 @@ export default function GuidedPanelTour({ tourKey, title, steps }: GuidedPanelTo
   const [tooltipPosition, setTooltipPosition] = React.useState<TooltipPosition | null>(null);
   const [targetUnavailable, setTargetUnavailable] = React.useState(false);
   const tooltipRef = React.useRef<HTMLElement>(null);
-  const storageKey = `onbar-guided-tour:${tourKey}`;
+  const storageKey = `apex-markets-guided-tour:${tourKey}`;
   const currentStep = steps[stepIndex];
 
   const finishTour = React.useCallback(() => {

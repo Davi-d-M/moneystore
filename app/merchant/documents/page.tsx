@@ -155,7 +155,7 @@ function MerchantDocumentsContent() {
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Store size={23} /></div>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">OnBar Merchant Network</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Apex Markets Merchant Network</p>
             <h1 className="text-2xl font-black text-slate-900">Complete your documents</h1>
           </div>
         </div>
@@ -165,7 +165,7 @@ function MerchantDocumentsContent() {
           <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
             <CheckCircle2 className="h-8 w-8 text-emerald-700" />
             <h2 className="mt-3 text-lg font-black text-emerald-950">Documents received</h2>
-            <p className="mt-1 text-sm leading-6 text-emerald-900">Your files are attached to {checklist?.businessName || 'your application'} for the OnBar team to review. Your merchant account will not be activated until verification is complete.</p>
+            <p className="mt-1 text-sm leading-6 text-emerald-900">Your files are attached to {checklist?.businessName || 'your application'} for the Apex Markets team to review. Your merchant account will not be activated until verification is complete.</p>
           </div>
         ) : (
           <>

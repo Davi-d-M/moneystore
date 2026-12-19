@@ -60,6 +60,9 @@ BEGIN
 END;
 $$;
 
+ALTER TABLE public.orders
+  ADD COLUMN IF NOT EXISTS session_id TEXT;
+
 ALTER TABLE public.customer_sessions
   ADD COLUMN IF NOT EXISTS analytics_consent BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS analytics_consent_updated_at TIMESTAMPTZ,
@@ -126,7 +129,7 @@ BEGIN
         e.payload,
         e.created_at
       FROM public.analytics_events e
-      JOIN eligible_sessions s ON s.id = e.session_id
+      JOIN eligible_sessions s ON s.id::TEXT = e.session_id::TEXT
       WHERE e.created_at >= p_from
         AND e.created_at < p_until
     ),
@@ -136,12 +139,12 @@ BEGIN
         count(*) FILTER (WHERE e.event_name = 'PAGE_VIEW') AS page_views,
         count(*) FILTER (WHERE e.event_name = 'UI_INTERACTION') AS interactive_clicks
       FROM eligible_sessions s
-      LEFT JOIN event_scope e ON e.session_id = s.id
+      LEFT JOIN event_scope e ON e.session_id::TEXT = s.id::TEXT
       GROUP BY s.id
     ),
     session_visitors AS (
       SELECT
-        COALESCE(s.user_id::TEXT, s.anonymous_id, s.id) AS visitor_key,
+        COALESCE(s.user_id::TEXT, s.anonymous_id, s.id::TEXT) AS visitor_key,
         count(*) AS sessions
       FROM eligible_sessions s
       GROUP BY 1
@@ -156,7 +159,7 @@ BEGIN
         s.campaign,
         o.created_at
       FROM public.orders o
-      JOIN eligible_sessions s ON s.id = o.session_id
+      JOIN eligible_sessions s ON s.id::TEXT = o.session_id::TEXT
       WHERE o.created_at >= p_from
         AND o.created_at < p_until
         AND lower(COALESCE(o.status, '')) IN ('paid', 'delivered')
@@ -276,7 +279,7 @@ BEGIN
     summary AS (
       SELECT
         count(*) AS sessions,
-        count(DISTINCT COALESCE(s.user_id::TEXT, s.anonymous_id, s.id)) AS visitors,
+        count(DISTINCT COALESCE(s.user_id::TEXT, s.anonymous_id, s.id::TEXT)) AS visitors,
         (SELECT count(*) FROM session_visitors WHERE sessions > 1) AS returning_visitors,
         COALESCE((SELECT count(*) FROM event_scope e WHERE e.event_name = 'PAGE_VIEW'), 0) AS page_views,
         count(*) FILTER (WHERE COALESCE(se.page_views, 0) > 0) AS page_view_sessions,
@@ -293,7 +296,7 @@ BEGIN
         count(*) FILTER (WHERE COALESCE(se.page_views, 0) = 1) AS single_page_sessions
       FROM eligible_sessions s
       LEFT JOIN session_events se ON se.id = s.id
-      LEFT JOIN session_dwell sd ON sd.session_id = s.id
+      LEFT JOIN session_dwell sd ON sd.session_id::TEXT = s.id::TEXT
     )
     SELECT jsonb_build_object(
       'summary', (

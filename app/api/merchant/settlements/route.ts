@@ -35,11 +35,11 @@ function validUuid(value: unknown): value is string {
 }
 
 function settlementError(message: string) {
-  if (/settlement|terms|policy/i.test(message)) return 'Merchant payout terms have not been enabled by OnBar Finance.';
+  if (/settlement|terms|policy/i.test(message)) return 'Merchant payout terms have not been enabled by Apex Markets Finance.';
   if (/destination/i.test(message)) return 'Submit and verify a current M-Pesa payout number before requesting a payout.';
   if (/minimum|available payout balance/i.test(message)) return 'Your available payout balance has not reached the configured minimum.';
   if (/already exists|duplicate key/i.test(message)) return 'A payout request is already being reviewed for this merchant.';
-  return 'The settlement request could not be completed. Contact OnBar Finance.';
+  return 'The settlement request could not be completed. Contact Apex Markets Finance.';
 }
 
 async function authorize(request: Request, applicationId: unknown) {

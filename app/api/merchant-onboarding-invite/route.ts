@@ -104,7 +104,7 @@ export async function GET(request: Request) {
   if (error) {
     if (error.code === '42P01' || error.code === 'PGRST205' || /invite_token_hash/i.test(error.message)) {
       return NextResponse.json(
-        { error: 'Private onboarding links are not configured yet. Contact the OnBar team.' },
+        { error: 'Private onboarding links are not configured yet. Contact the Apex Markets team.' },
         { status: 503, headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } }
       );
     }
@@ -122,7 +122,7 @@ export async function GET(request: Request) {
       .maybeSingle();
     if (draftResult.error) {
       console.error('[MerchantOnboardingInvite] Could not load saved progress:', draftResult.error);
-      return NextResponse.json({ error: 'Saved company progress could not be loaded. Ask the OnBar team to check the shared onboarding setup.' }, { status: 503 });
+      return NextResponse.json({ error: 'Saved company progress could not be loaded. Ask the Apex Markets team to check the shared onboarding setup.' }, { status: 503 });
     }
     draft = draftResult.data;
   }
