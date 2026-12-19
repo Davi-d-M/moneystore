@@ -21,6 +21,24 @@
 -- This script establishes the entire Digital Backbone of Online Bar.
 -- It covers Identity, Inventory, Intelligence, and System Orchestration.
 
+DO $$
+DECLARE
+    financial_ledger_kind TEXT;
+BEGIN
+    SELECT c.relkind::TEXT
+    INTO financial_ledger_kind
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname = 'financial_ledger';
+
+    IF financial_ledger_kind = 'v' THEN
+        RAISE EXCEPTION 'Fresh installation cannot continue: public.financial_ledger is a view, not a table.'
+            USING HINT = 'Do not drop it blindly. Use a new empty Supabase project or inspect the view and migrate its underlying ledger safely first.';
+    END IF;
+END;
+$$;
+
 -- 0. CORE EXTENSIONS
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
