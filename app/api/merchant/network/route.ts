@@ -1,0 +1,1047 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { NextResponse } from 'next/server';
+import { isValidMerchantOperatingHours } from '@/lib/merchantAvailability';
+import { isElectronicsProduct } from '@/lib/productVisibility';
+import { alertAllocatedMerchants } from '@/lib/merchantOrderAlerts.server';
+import { getProductImageUrls } from '@/lib/productImages';
+
+export const dynamic = 'force-dynamic';
+
+type Clients = {
+  auth: SupabaseClient;
+  database: SupabaseClient;
+};
+
+type MerchantContext = {
+  userId: string;
+  email: string | null;
+  actor: string;
+  database: SupabaseClient;
+};
+
+const fulfillmentEvents = new Set([
+  'accepted',
+  'rejected',
+  'preparing',
+  'ready',
+  'handed_to_rider',
+  'collected',
+  'delivered',
+  'cancelled',
+  'exception'
+]);
+const incidentCategories = new Set([
+  'product_quality', 'delivery', 'conduct', 'other'
+]);
+
+type MerchantCatalogProduct = {
+  name: string | null;
+  category: string | null;
+  sub_category: string | null;
+  brand: string | null;
+};
+
+function isAllowedMerchantProduct(
+  _application: { business_type: string; vendor_type: string | null },
+  product: MerchantCatalogProduct
+) {
+  return isElectronicsProduct(product);
+}
+
+function getClients(): Clients | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const publicKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  )?.trim();
+  if (!url || !serviceKey || !publicKey) return null;
+
+  const options = { auth: { autoRefreshToken: false, persistSession: false } };
+  return {
+    auth: createClient(url, publicKey, options),
+    database: createClient(url, serviceKey, options)
+  };
+}
+
+async function getMerchantContext(request: Request, clients: Clients): Promise<MerchantContext | null> {
+  const token = request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return null;
+
+  const { data, error } = await clients.auth.auth.getUser(token);
+  const user = data.user;
+  const email = user?.email && user.email_confirmed_at
+    ? user.email.trim().toLowerCase()
+    : null;
+  if (error || !user || (!email && !user.phone_confirmed_at)) return null;
+
+  return {
+    userId: user.id,
+    email,
+    actor: email || `account:${user.id}`,
+    database: clients.database
+  };
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string'
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+async function findApplication(database: SupabaseClient, id: unknown, context: MerchantContext) {
+  if (!isUuid(id)) return { application: null, error: null };
+  const fields = 'id, status, email, business_type, vendor_type, offered_goods_pricing';
+  const { data: linkedApplication, error: linkedError } = await database
+    .from('merchant_applications')
+    .select(fields)
+    .eq('id', id)
+    .eq('account_user_id', context.userId)
+    .maybeSingle();
+  if (linkedError) return { application: null, error: linkedError };
+  if (linkedApplication) return { application: linkedApplication, error: null };
+  if (!context.email) return { application: null, error: null };
+  const { data, error } = await database
+    .from('merchant_applications')
+    .select(fields)
+    .eq('id', id)
+    .eq('email', context.email)
+    .maybeSingle();
+  return { application: data, error };
+}
+
+async function getPagedBatchRows<T>(
+  batchIds: string[],
+  fetchPage: (ids: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let start = 0; start < batchIds.length; start += 100) {
+    const ids = batchIds.slice(start, start + 100);
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await fetchPage(ids, offset, offset + 999);
+      if (error) throw error;
+      const page = data || [];
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+  }
+  return rows;
+}
+
+async function getApplicationWorkspace(database: SupabaseClient, application: Record<string, unknown>) {
+  const applicationId = String(application.id);
+  const [
+    { data: events, error: eventsError },
+    { data: batches, error: batchesError },
+    { data: fulfillment, error: fulfillmentError },
+    { data: incidents, error: incidentsError },
+    { data: catalogNotifications, error: catalogNotificationsError }
+  ] = await Promise.all([
+    database.from('merchant_application_events')
+      .select('event_type, details, created_at')
+      .eq('application_id', applicationId)
+      .in('event_type', ['submitted', 'under_review', 'information_requested', 'approved', 'rejected', 'suspended', 'expired', 'availability_updated', 'offer_price_updated', 'offer_price_approved', 'offer_price_rejected', 'stock_confirmed', 'payment_statement_requested', 'new_product_available', 'catalog_update_acknowledged'])
+      .order('created_at', { ascending: false })
+      .limit(100),
+    database.from('merchant_product_batches')
+      .select('id, product_id, lot_code, supplier_name, received_at, expiry_at, quantity_received')
+      .eq('application_id', applicationId)
+      .order('received_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(0, 499),
+    database.from('merchant_fulfillment_events')
+      .select('id, order_id, event_type, details, occurred_at')
+      .eq('application_id', applicationId)
+      .order('occurred_at', { ascending: false })
+      .limit(500),
+    database.from('merchant_incidents')
+      .select('id, incident_code, order_id, batch_id, category, description, status, severity, resolution_note, created_at')
+      .eq('application_id', applicationId)
+      .order('created_at', { ascending: false })
+      .limit(200),
+    database.from('merchant_catalog_update_notifications')
+      .select('id, product_id, product_name, category, listed_price, created_at')
+      .eq('application_id', applicationId)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(100)
+  ]);
+  const queryError = eventsError || batchesError || fulfillmentError || incidentsError || catalogNotificationsError;
+  if (queryError) throw queryError;
+
+  const batchRows = [...(batches || [])];
+  for (let offset = 500; batchRows.length === offset; offset += 500) {
+    const { data: nextBatches, error: nextBatchesError } = await database.from('merchant_product_batches')
+      .select('id, product_id, lot_code, supplier_name, received_at, expiry_at, quantity_received')
+      .eq('application_id', applicationId)
+      .order('received_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + 499);
+    if (nextBatchesError) throw nextBatchesError;
+    batchRows.push(...(nextBatches || []));
+    if ((nextBatches || []).length < 500) break;
+  }
+  const batchIds = batchRows.map(batch => batch.id);
+  const applicationOffers = Array.isArray(application.offered_goods_pricing)
+    ? application.offered_goods_pricing as Array<Record<string, unknown>>
+    : [];
+  const offeredProductIds = applicationOffers
+    .map(offer => Number(offer.product_id))
+    .filter(Number.isSafeInteger);
+  const productIds = [...new Set([
+    ...batchRows.map(batch => batch.product_id),
+    ...offeredProductIds,
+    ...(catalogNotifications || []).map(notification => Number(notification.product_id))
+  ])];
+  const [
+    { data: products, error: productsError },
+    movementRows,
+    holdRows,
+    traceRows
+  ] = await Promise.all([
+    productIds.length
+      ? database.from('products').select('id, name, sku, brand, category, sub_category, is_bite, is_snack, is_souvenir, price, image_url, images, image_gallery, sizes, variant_prices, beverage_specs').in('id', productIds)
+      : Promise.resolve({ data: [], error: null }),
+    getPagedBatchRows(batchIds, (ids, from, to) => database.from('merchant_inventory_movements')
+        .select('id, batch_id, movement_type, quantity_delta, order_item_id, note, created_at')
+        .in('batch_id', ids)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)),
+    getPagedBatchRows(batchIds, (ids, from, to) => database.from('merchant_batch_holds')
+        .select('id, batch_id, reason, placed_at, released_at, release_note')
+        .in('batch_id', ids)
+        .order('placed_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to)),
+    getPagedBatchRows(batchIds, (ids, from, to) => database.from('merchant_order_item_trace')
+        .select('id, order_item_id, batch_id, quantity, created_at')
+        .in('batch_id', ids)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, to))
+  ]);
+  if (productsError) throw productsError;
+
+  const itemIds = [...new Set(traceRows.map(trace => trace.order_item_id))];
+  const { data: orderItems, error: itemsError } = itemIds.length
+    ? await database.from('order_items')
+      .select('id, order_id, product_id, quantity, unit_price, size, status')
+      .in('id', itemIds)
+    : { data: [], error: null };
+  if (itemsError) throw itemsError;
+
+  const itemRows = orderItems || [];
+  const orderIds = [...new Set([
+    ...itemRows.map(item => Number(item.order_id)),
+    ...(fulfillment || []).map(event => Number(event.order_id)),
+    ...(incidents || [])
+      .filter(incident => incident.order_id !== null)
+      .map(incident => Number(incident.order_id))
+  ].filter(Number.isSafeInteger))];
+  const { data: orders, error: ordersError } = orderIds.length
+    ? await database.from('orders')
+      .select('id, status, customer_name, customer_phone, customer_email, created_at')
+      .in('id', orderIds)
+    : { data: [], error: null };
+  if (ordersError) throw ordersError;
+
+  const productRows = products || [];
+  const merchantCategory = {
+    business_type: String(application.business_type || ''),
+    vendor_type: typeof application.vendor_type === 'string' ? application.vendor_type : null
+  };
+  const allowedProductIds = new Set(productRows
+    .filter(product => isAllowedMerchantProduct(merchantCategory, product))
+    .map(product => Number(product.id)));
+  const today = new Date().toISOString().slice(0, 10);
+  const batchData = batchRows.filter(batch => allowedProductIds.has(Number(batch.product_id))).map(batch => {
+    const batchMovements = movementRows.filter(movement => movement.batch_id === batch.id);
+    const batchHolds = holdRows.filter(hold => hold.batch_id === batch.id);
+    const available = batchMovements.reduce((total, movement) => total + Number(movement.quantity_delta || 0), 0);
+    const onHold = batchHolds.some(hold => hold.released_at === null);
+    const expired = Boolean(batch.expiry_at && batch.expiry_at < today);
+    return {
+      ...batch,
+      product: productRows.find(product => product.id === batch.product_id) || null,
+      available_quantity: onHold || expired ? 0 : Math.max(0, available),
+      on_hold: onHold,
+      expired,
+      movements: batchMovements,
+      holds: batchHolds
+    };
+  });
+
+  const orderRows = orders || [];
+  const allowedOrderIds = new Set(itemRows
+    .filter(item => allowedProductIds.has(Number(item.product_id)))
+    .map(item => Number(item.order_id)));
+  const orderData = orderRows.map(order => {
+    const items = itemRows
+      .filter(item => Number(item.order_id) === Number(order.id)
+        && allowedProductIds.has(Number(item.product_id)))
+      .map(item => ({
+        ...item,
+        product_name: productRows.find(product => product.id === item.product_id)?.name || 'Product',
+        listed_price: Number(productRows.find(product => product.id === item.product_id)?.price || 0),
+        selling_price: Number(item.unit_price || 0),
+        spread: Number(item.unit_price || 0) - Number(productRows.find(product => product.id === item.product_id)?.price || 0),
+        merchant_quantity: Math.max(0,
+          traceRows
+            .filter(trace => Number(trace.order_item_id) === Number(item.id))
+            .reduce((total, trace) => total + Number(trace.quantity), 0)
+          - movementRows
+            .filter(movement => Number(movement.order_item_id) === Number(item.id)
+              && movement.movement_type === 'returned'
+              && movement.note === 'Returned for offline merchant redistribution')
+            .reduce((total, movement) => total + Number(movement.quantity_delta), 0)
+        )
+      }))
+      .filter(item => item.merchant_quantity > 0);
+    const orderEvents = (fulfillment || []).filter(event => Number(event.order_id) === Number(order.id));
+    return {
+      id: order.id,
+      status: order.status,
+      customer_name: order.customer_name,
+      customer_phone: order.customer_phone,
+      customer_email: order.customer_email,
+      created_at: order.created_at,
+      items,
+      fulfillment: orderEvents
+    };
+  }).filter(order => order.items.length > 0
+    || (allowedOrderIds.has(Number(order.id))
+      && (fulfillment || []).some(event => Number(event.order_id) === Number(order.id))));
+
+  return {
+    application: {
+      ...application,
+      offered_goods_pricing: applicationOffers.filter(offer => {
+        const product = productRows.find(row => Number(row.id) === Number(offer.product_id));
+        return product && isAllowedMerchantProduct(merchantCategory, product);
+      }).map(offer => {
+        const product = productRows.find(row => Number(row.id) === Number(offer.product_id));
+        const sellingPrice = Number(offer.price || 0);
+        const listedPrice = Number(product?.price || 0);
+        const images = getProductImageUrls(product?.image_url, product?.images, product?.image_gallery);
+        return {
+          ...offer,
+          category: product?.category || null,
+          sub_category: product?.sub_category || null,
+          is_bite: product?.is_bite || false,
+          is_snack: product?.is_snack || false,
+          is_souvenir: product?.is_souvenir || false,
+          image_url: images[0] || null,
+          images,
+          brand: product?.brand || null,
+          listed_price: listedPrice,
+          sizes: Array.isArray(product?.sizes) ? product.sizes : [],
+          variant_prices: product?.variant_prices || product?.beverage_specs?.variant_prices || {},
+          selling_price: sellingPrice,
+          spread: sellingPrice - listedPrice,
+          margin_percent: listedPrice > 0 ? ((sellingPrice - listedPrice) / listedPrice) * 100 : null,
+          pending_price: offer.pending_price == null ? null : Number(offer.pending_price),
+          pending_base_price: offer.pending_base_price == null ? null : Number(offer.pending_base_price),
+          pending_variant: typeof offer.pending_variant === 'string' ? offer.pending_variant : null
+        };
+      }),
+      documents: Array.isArray(application.documents)
+        ? (application.documents as Array<Record<string, unknown>>).map(document => ({
+          id: document.id,
+          type: document.type,
+          name: document.name,
+          uploadedAt: document.uploadedAt,
+          expiresAt: document.expiresAt
+        }))
+        : []
+    },
+    events: events || [],
+    batches: batchData,
+    orders: orderData,
+    incidents: incidents || [],
+    catalogNotifications: (catalogNotifications || []).filter(notification => {
+      const product = productRows.find(row => Number(row.id) === Number(notification.product_id));
+      return Boolean(product && isAllowedMerchantProduct(merchantCategory, product));
+    }).map(notification => {
+      const product = productRows.find(row => Number(row.id) === Number(notification.product_id));
+      return {
+        ...notification,
+        images: getProductImageUrls(product?.image_url, product?.images, product?.image_gallery)
+      };
+    })
+  };
+}
+
+export async function GET(request: Request) {
+  const clients = getClients();
+  if (!clients) return NextResponse.json({ error: 'Merchant access is not configured on this server.' }, { status: 503 });
+  const context = await getMerchantContext(request, clients);
+  if (!context) return NextResponse.json({ error: 'Sign in with a verified Apex Markets account to access the Partner Workspace.' }, { status: 401 });
+
+  try {
+    const fields = 'id, merchant_code, business_name, trading_name, business_type, vendor_type, prep_target_minutes, email, phone, owner_name, owner_role, address, country, county, town, latitude, longitude, operating_areas, operating_hours, accepting_orders, availability_updated_at, cuisine_or_category, preparation_capacity, delivery_radius_km, collection_available, offered_goods, offered_goods_pricing, documents, status, review_note, submitted_at, reviewed_at, updated_at';
+    const { data: linkedApplications, error: linkedError } = await context.database
+      .from('merchant_applications')
+      .select(fields)
+      .eq('account_user_id', context.userId)
+      .eq('status', 'approved')
+      .order('submitted_at', { ascending: false })
+      .limit(25);
+    if (linkedError) throw linkedError;
+    let applications = linkedApplications || [];
+    if (!applications.length && context.email) {
+      const { data: legacyApplications, error: legacyError } = await context.database
+        .from('merchant_applications')
+        .select(fields)
+        .eq('email', context.email)
+        .eq('status', 'approved')
+        .order('submitted_at', { ascending: false })
+        .limit(25);
+      if (legacyError) throw legacyError;
+      applications = legacyApplications || [];
+    }
+    if (!applications.length) {
+      return NextResponse.json({
+        applications: [],
+        error: 'Merchant terminal access is available only after admin approval.'
+      }, {
+        status: 403,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+      });
+    }
+
+    const backgroundRefresh = new URL(request.url).searchParams.get('refresh') === '1';
+    if (applications.length && !backgroundRefresh) {
+      const { error: auditError } = await context.database.from('merchant_application_events').insert(
+        applications.map(application => ({
+          application_id: application.id,
+          event_type: 'partner_workspace_viewed',
+          actor: context.actor,
+          details: { view: 'apex_markets_partner_workspace' }
+        }))
+      );
+      if (auditError) throw auditError;
+    }
+
+    const workspaces = await Promise.all(applications.map(application =>
+      getApplicationWorkspace(context.database, application as unknown as Record<string, unknown>)
+    ));
+    return NextResponse.json({ applications: workspaces }, {
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+    });
+  } catch (error) {
+    console.error('[MerchantNetwork] Could not load partner workspace:', error);
+    const message = error instanceof Error && /merchant_catalog_update_notifications/i.test(error.message)
+      ? 'New product notifications are not installed yet. Run supabase/MERCHANT_CATALOG_UPDATE_NOTIFICATIONS_MIGRATION.sql.'
+      : error instanceof Error && /merchant_|does not exist|schema cache/i.test(error.message)
+        ? 'Merchant operations data is unavailable. Confirm supabase/MERCHANT_OPERATIONS_MIGRATION.sql and supabase/DISPATCH_MIGRATION.sql are installed.'
+      : 'Your merchant workspace could not be loaded. Please try again.';
+    return NextResponse.json({ error: message }, { status: 503 });
+  }
+}
+
+export async function POST(request: Request) {
+  const clients = getClients();
+  if (!clients) return NextResponse.json({ error: 'Merchant access is not configured on this server.' }, { status: 503 });
+  const context = await getMerchantContext(request, clients);
+  if (!context) return NextResponse.json({ error: 'Sign in with a verified Apex Markets account to manage your business.' }, { status: 401 });
+
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json() as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'A valid request body is required.' }, { status: 400 });
+  }
+
+  const { application, error: applicationError } = await findApplication(context.database, body.applicationId, context);
+  if (applicationError) {
+    console.error('[MerchantNetwork] Could not verify partner ownership:', applicationError);
+    return NextResponse.json({
+      error: 'Your business access could not be verified.'
+    }, { status: 503 });
+  }
+  if (!application) return NextResponse.json({ error: 'That business is not linked to your verified account.' }, { status: 404 });
+  if (application.status !== 'approved') {
+    return NextResponse.json({ error: 'Only currently approved partners can make operational updates.' }, { status: 403 });
+  }
+
+  if (body.operation === 'acknowledge_catalog_update') {
+    if (!isUuid(body.notificationId)) {
+      return NextResponse.json({ error: 'Choose a valid catalog update notification.' }, { status: 400 });
+    }
+    const { data, error } = await context.database.rpc('acknowledge_merchant_catalog_update', {
+      p_application_id: application.id,
+      p_notification_id: body.notificationId,
+      p_actor: context.actor
+    });
+    if (error) {
+      console.error('[MerchantNetwork] Could not acknowledge catalog update:', error);
+      return NextResponse.json({
+        error: /acknowledge_merchant_catalog_update|schema cache/i.test(error.message)
+          ? 'New product notifications are not installed yet. Run supabase/MERCHANT_CATALOG_UPDATE_NOTIFICATIONS_MIGRATION.sql.'
+          : 'This catalog update could not be acknowledged.'
+      }, { status: 503 });
+    }
+    if (data !== true) return NextResponse.json({ error: 'This catalog update is no longer waiting for action.' }, { status: 409 });
+    return NextResponse.json({ acknowledged: true });
+  }
+
+  if (body.operation === 'request_product_photo') {
+    const productId = Number(body.productId);
+    if (!Number.isSafeInteger(productId) || productId < 1) {
+      return NextResponse.json({ error: 'Choose a valid catalog product.' }, { status: 400 });
+    }
+
+    const offers = Array.isArray(application.offered_goods_pricing)
+      ? application.offered_goods_pricing as Array<{ product_id?: unknown }>
+      : [];
+    if (!offers.some(offer => Number(offer.product_id) === productId)) {
+      return NextResponse.json({ error: 'Photo requests are limited to products in your approved catalog.' }, { status: 403 });
+    }
+
+    const { data: product, error: productError } = await context.database
+      .from('products')
+      .select('name, brand, category, sub_category, is_bite, is_snack, is_souvenir, image_url, images, image_gallery')
+      .eq('id', productId)
+      .maybeSingle();
+    if (productError) {
+      console.error('[MerchantNetwork] Could not verify product photo request:', productError);
+      return NextResponse.json({ error: 'The catalog product could not be verified.' }, { status: 503 });
+    }
+    if (!product || !isAllowedMerchantProduct(application, product)) {
+      return NextResponse.json({ error: 'This product is not available to your merchant category.' }, { status: 403 });
+    }
+    if (getProductImageUrls(product.image_url, product.images, product.image_gallery).length > 0) {
+      return NextResponse.json({ error: 'This product already has a catalog photo. Contact Apex Markets if it needs replacing.' }, { status: 409 });
+    }
+
+    const { data: existingRequest, error: existingError } = await context.database
+      .from('photo_requests')
+      .select('id')
+      .eq('application_id', application.id)
+      .eq('product_id', productId)
+      .eq('status', 'pending')
+      .maybeSingle();
+    if (existingError) {
+      console.error('[MerchantNetwork] Could not check pending product photo requests:', existingError);
+      return NextResponse.json({
+        error: /photo_requests|schema cache|does not exist/i.test(existingError.message)
+          ? 'Product photo requests are not installed yet. Run supabase/MERCHANT_PRODUCT_PHOTO_REQUESTS_MIGRATION.sql in the Supabase SQL Editor.'
+          : 'The existing photo request could not be checked.'
+      }, { status: 503 });
+    }
+    if (existingRequest) return NextResponse.json({ pending: true, existing: true });
+
+    const { error: insertError } = await context.database.from('photo_requests').insert({
+      application_id: application.id,
+      product_id: productId,
+      kind: 'missing'
+    });
+    if (insertError) {
+      if (insertError.code === '23505') {
+        return NextResponse.json({ pending: true, existing: true });
+      }
+      console.error('[MerchantNetwork] Could not save product photo request:', insertError);
+      return NextResponse.json({
+        error: /photo_requests|schema cache|does not exist/i.test(insertError.message)
+          ? 'Product photo requests are not installed yet. Run supabase/MERCHANT_PRODUCT_PHOTO_REQUESTS_MIGRATION.sql in the Supabase SQL Editor.'
+          : 'The product photo request could not be saved.'
+      }, { status: 503 });
+    }
+    return NextResponse.json({ pending: true, existing: false }, { status: 201 });
+  }
+
+  if (body.operation === 'set_offer_price') {
+    const productId = Number(body.productId);
+    const price = Number(body.price);
+    const expectedPrice = Number(body.expectedPrice);
+    const variant = typeof body.variant === 'string' && body.variant.trim() ? body.variant.trim() : null;
+    if (!Number.isSafeInteger(productId) || productId < 1
+      || !Number.isFinite(price) || price <= 0 || price > 10_000_000
+      || Math.round(price * 100) !== price * 100
+      || !Number.isFinite(expectedPrice) || expectedPrice < 0 || expectedPrice > 10_000_000
+      || Math.round(expectedPrice * 100) !== expectedPrice * 100) {
+      return NextResponse.json({ error: 'Enter a valid KES price with no more than two decimal places.' }, { status: 400 });
+    }
+
+    const offers = Array.isArray(application.offered_goods_pricing)
+      ? application.offered_goods_pricing as Array<{ product_id?: unknown }>
+      : [];
+    if (!offers.some(offer => Number(offer.product_id) === productId)) {
+      return NextResponse.json({ error: 'Prices can only be updated for products in your approved catalog.' }, { status: 403 });
+    }
+
+    const { data: product, error: productError } = await context.database
+      .from('products')
+      .select('name, brand, category, sub_category, is_bite, is_snack, is_souvenir, sizes')
+      .eq('id', productId)
+      .maybeSingle();
+    if (productError) {
+      console.error('[MerchantNetwork] Could not verify product department for price update:', productError);
+      return NextResponse.json({ error: 'The catalog product could not be verified.' }, { status: 503 });
+    }
+    if (!product || !isAllowedMerchantProduct(application, product)) {
+      return NextResponse.json({ error: 'This product is not available to your merchant category.' }, { status: 403 });
+    }
+    if (variant && (!Array.isArray(product.sizes) || !product.sizes.includes(variant))) {
+      return NextResponse.json({ error: 'Choose a valid product size before requesting a price change.' }, { status: 400 });
+    }
+
+    const { data, error } = await context.database.rpc('request_merchant_catalog_price', {
+      p_application_id: application.id,
+      p_product_id: productId,
+      p_price: price,
+      p_expected_price: expectedPrice,
+      p_variant: variant,
+      p_actor: context.actor
+    });
+    if (error) {
+      console.error('[MerchantNetwork] Could not save merchant offer price:', error);
+      if (/request_merchant_catalog_price|schema cache/i.test(error.message)) {
+        return NextResponse.json({
+          error: 'Catalog price review is not installed yet. Run supabase/MERCHANT_CATALOG_PRICE_REVIEW_MIGRATION.sql in the Supabase SQL Editor.'
+        }, { status: 503 });
+      }
+      const stalePrice = /price changed since|catalog price changed/i.test(error.message);
+      return NextResponse.json({
+        error: /already waiting for Apex Markets review/i.test(error.message)
+          ? error.message
+          : stalePrice ? error.message : 'The price proposal could not be saved. Refresh the catalog and try again.'
+      }, { status: stalePrice ? 409 : 400 });
+    }
+    return NextResponse.json({ offer: data }, { status: 200 });
+  }
+
+  if (body.operation === 'update_availability') {
+    if (!isValidMerchantOperatingHours(body.operatingHours) || typeof body.acceptingOrders !== 'boolean') {
+      return NextResponse.json({ error: 'Set valid opening and closing times for every day and choose whether you are accepting new orders.' }, { status: 400 });
+    }
+    const { data, error } = await context.database.rpc('update_merchant_availability', {
+      p_application_id: application.id,
+      p_operating_hours: body.operatingHours,
+      p_accepting_orders: body.acceptingOrders,
+      p_actor: context.actor
+    });
+    if (error) {
+      console.error('[MerchantNetwork] Could not update partner availability:', error);
+      return NextResponse.json({
+        error: /approved merchant application/i.test(error.message)
+          ? 'Only an approved business can change order availability.'
+          : 'Business hours could not be saved. Confirm the merchant availability migration is installed.'
+      }, { status: 503 });
+    }
+    return NextResponse.json({ application: data });
+  }
+
+  if (body.operation === 'set_stock_count') {
+    const productId = Number(body.productId);
+    const quantity = Number(body.quantity);
+    const expectedQuantity = Number(body.expectedQuantity);
+    const lotCode = typeof body.lotCode === 'string' ? body.lotCode.trim() : '';
+    const supplierName = typeof body.supplierName === 'string' ? body.supplierName.trim().slice(0, 160) : '';
+    const expiryAt: string | null = body.expiryAt === '' || body.expiryAt === null || body.expiryAt === undefined
+      ? null
+      : typeof body.expiryAt === 'string' ? body.expiryAt : null;
+    if (!Number.isSafeInteger(productId) || productId < 1
+      || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1_000_000
+      || !Number.isSafeInteger(expectedQuantity) || expectedQuantity < 0 || expectedQuantity > 1_000_000
+      || (lotCode && lotCode.length > 120)
+      || (body.expiryAt !== undefined && body.expiryAt !== null && body.expiryAt !== '' && typeof body.expiryAt !== 'string')
+      || (expiryAt !== null && !validDate(expiryAt))
+      || (typeof expiryAt === 'string' && expiryAt < new Date().toISOString().slice(0, 10))
+    ) {
+      return NextResponse.json({ error: 'Enter a valid product, available stock count, lot details, and optional expiry date.' }, { status: 400 });
+    }
+
+    const { data: stockProduct, error: stockProductError } = await context.database
+      .from('products')
+      .select('name, brand, category, sub_category, is_bite, is_snack, is_souvenir')
+      .eq('id', productId)
+      .maybeSingle();
+    if (stockProductError) {
+      console.error('[MerchantNetwork] Could not verify stock product department:', stockProductError);
+      return NextResponse.json({ error: 'The stock product could not be verified.' }, { status: 503 });
+    }
+    if (!stockProduct || !isAllowedMerchantProduct(application, stockProduct)) {
+      return NextResponse.json({ error: 'This product is not available to your merchant category.' }, { status: 403 });
+    }
+
+    const { data, error } = await context.database.rpc('set_merchant_product_stock', {
+      p_application_id: application.id,
+      p_product_id: productId,
+      p_quantity: quantity,
+      p_expected_quantity: expectedQuantity,
+      p_lot_code: lotCode || null,
+      p_supplier_name: supplierName || null,
+      p_expiry_at: expiryAt,
+      p_excise_stamp_confirmed: false,
+      p_actor: context.actor
+    });
+    if (error) {
+      console.error('[MerchantNetwork] Could not update merchant stock count:', error);
+      if (/set_merchant_product_stock|schema cache/i.test(error.message)) {
+        return NextResponse.json({
+          error: 'Live stock counts are not installed yet. Run supabase/MERCHANT_STOCK_COUNTS_MIGRATION.sql after MERCHANT_OPERATIONS_MIGRATION.sql.'
+        }, { status: 503 });
+      }
+      const staleCount = /stock changed since|available stock changed while saving/i.test(error.message);
+      const validationError = /approved merchant|approved catalog|catalog product|actual lot|expiry date|different expiry|held, or/i.test(error.message);
+      return NextResponse.json({
+        error: staleCount
+          ? error.message
+          : validationError
+          ? error.message
+          : 'The stock count could not be saved. Refresh the catalog and try again.'
+      }, { status: staleCount ? 409 : validationError ? 400 : 409 });
+    }
+    return NextResponse.json({ stock: data }, { status: 200 });
+  }
+
+  if (body.operation === 'request_payment_statement') {
+    if (!Array.isArray(body.orderIds) || body.orderIds.length < 1 || body.orderIds.length > 100) {
+      return NextResponse.json({ error: 'Choose between 1 and 100 delivered orders for the statement request.' }, { status: 400 });
+    }
+    const orderIds = [...new Set(body.orderIds.map(Number))];
+    if (orderIds.some(orderId => !Number.isSafeInteger(orderId) || orderId < 1)) {
+      return NextResponse.json({ error: 'The statement request contains an invalid order reference.' }, { status: 400 });
+    }
+
+    let workspace: Awaited<ReturnType<typeof getApplicationWorkspace>>;
+    try {
+      workspace = await getApplicationWorkspace(context.database, application as unknown as Record<string, unknown>);
+    } catch (workspaceError) {
+      console.error('[MerchantNetwork] Could not verify delivered orders for statement request:', workspaceError);
+      return NextResponse.json({ error: 'Delivered merchant orders could not be verified. Refresh the workspace and try again.' }, { status: 503 });
+    }
+
+    const selectedOrders = orderIds.map(orderId => workspace.orders.find(order => Number(order.id) === orderId));
+    if (selectedOrders.some(order => !order)) {
+      return NextResponse.json({ error: 'One or more selected orders are not linked to this merchant.' }, { status: 403 });
+    }
+    const deliveredOrders = selectedOrders.filter((order): order is NonNullable<typeof order> => {
+      if (!order) return false;
+      const status = String(order.status || '').toLowerCase();
+      const hasDeliveredEvent = order.fulfillment.some(event => event.event_type === 'delivered');
+      return ['delivered', 'completed'].includes(status) || hasDeliveredEvent;
+    });
+    if (deliveredOrders.length !== orderIds.length) {
+      return NextResponse.json({ error: 'A statement can only be requested for orders confirmed as delivered.' }, { status: 400 });
+    }
+
+    const recordedItemValue = deliveredOrders.reduce((total, order) => total + order.items.reduce(
+      (orderTotal, item) => orderTotal
+        + Math.max(0, Number(item.selling_price) || 0) * Math.max(0, Number(item.merchant_quantity) || 0),
+      0
+    ), 0);
+    const { data, error } = await context.database.from('merchant_application_events').insert({
+      application_id: application.id,
+      event_type: 'payment_statement_requested',
+      actor: context.actor,
+      details: {
+        order_ids: orderIds,
+        delivered_order_count: deliveredOrders.length,
+        recorded_item_value_kes: Math.round(recordedItemValue * 100) / 100,
+        note: 'Statement request only. Recorded item value is not a verified payout or withdrawable balance.'
+      }
+    }).select('id, created_at').single();
+    if (error) {
+      console.error('[MerchantNetwork] Could not record merchant payment statement request:', error);
+      return NextResponse.json({ error: 'The statement request could not be sent to Apex Markets Finance.' }, { status: 503 });
+    }
+    return NextResponse.json({ requestId: data.id, requestedAt: data.created_at }, { status: 201 });
+  }
+
+  if (body.operation === 'confirm_stock') {
+    const offers = Array.isArray(application.offered_goods_pricing)
+      ? application.offered_goods_pricing as Array<{ product_id?: unknown }>
+      : [];
+    const offeredProductIds = [...new Set(offers.map(offer => Number(offer.product_id)).filter(Number.isSafeInteger))];
+    const { data: catalogProducts, error: catalogError } = offeredProductIds.length
+      ? await context.database
+        .from('products')
+          .select('id, name, brand, category, sub_category, is_bite, is_snack, is_souvenir')
+        .in('id', offeredProductIds)
+      : { data: [], error: null };
+    if (catalogError) {
+      console.error('[merchant-network] Stock confirmation could not verify approved catalog products:', catalogError);
+      return NextResponse.json({ error: 'Your approved catalog could not be verified. Please refresh and try again.' }, { status: 503 });
+    }
+    const productIds = [...new Set((catalogProducts || [])
+      .filter(product => isAllowedMerchantProduct(application, product))
+      .map(product => Number(product.id))
+      .filter(Number.isSafeInteger))];
+    if (productIds.length === 0) {
+      return NextResponse.json({ error: 'There are no approved catalog items to confirm.' }, { status: 400 });
+    }
+
+    const { data: stockRows, error: stockError } = await context.database
+      .from('merchant_product_stock_summary')
+      .select('product_id, available_quantity')
+      .eq('application_id', application.id)
+      .in('product_id', productIds);
+    if (stockError) {
+      console.error('[merchant-network] Stock confirmation could not read the stock ledger:', stockError);
+      return NextResponse.json({ error: 'Stock confirmation is unavailable until the merchant stock ledger is installed.' }, { status: 503 });
+    }
+
+    const availableByProduct = new Map((stockRows || []).map(row => [Number(row.product_id), Math.max(0, Number(row.available_quantity) || 0)]));
+    const availableUnits = productIds.reduce((total, productId) => total + (availableByProduct.get(productId) || 0), 0);
+    const outOfStockCount = productIds.filter(productId => (availableByProduct.get(productId) || 0) === 0).length;
+    const { data, error } = await context.database.from('merchant_application_events').insert({
+      application_id: application.id,
+      event_type: 'stock_confirmed',
+      actor: context.actor,
+      details: {
+        product_count: productIds.length,
+        available_units: availableUnits,
+        out_of_stock_count: outOfStockCount
+      }
+    }).select('created_at').single();
+    if (error) {
+      console.error('[merchant-network] Stock confirmation audit event could not be saved:', error);
+      return NextResponse.json({ error: 'Stock confirmation could not be recorded. Please try again.' }, { status: 500 });
+    }
+    return NextResponse.json({
+      confirmation: {
+        confirmedAt: data.created_at,
+        productCount: productIds.length,
+        availableUnits,
+        outOfStockCount
+      }
+    }, { status: 201 });
+  }
+
+  if (body.operation === 'receive_batch') {
+    const productId = Number(body.productId);
+    const quantity = Number(body.quantity);
+    const lotCode = typeof body.lotCode === 'string' ? body.lotCode.trim() : '';
+    const supplierName = typeof body.supplierName === 'string' ? body.supplierName.trim().slice(0, 160) : '';
+    const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
+    const expiryAt = body.expiryAt === '' || body.expiryAt === null ? null : body.expiryAt;
+    if (
+      !Number.isSafeInteger(productId) || productId < 1
+      || !Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000
+      || lotCode.length < 1 || lotCode.length > 120
+      || (expiryAt !== null && !validDate(expiryAt))
+      || (typeof expiryAt === 'string' && expiryAt < new Date().toISOString().slice(0, 10))
+    ) {
+      return NextResponse.json({ error: 'Enter a valid linked product, lot code, quantity and optional expiry date that is not in the past.' }, { status: 400 });
+    }
+
+    const offers = Array.isArray(application.offered_goods_pricing)
+      ? application.offered_goods_pricing as Array<{ product_id?: unknown }>
+      : [];
+    if (!offers.some(offer => Number(offer.product_id) === productId)) {
+      return NextResponse.json({ error: 'Choose a product listed in your approved business catalogue.' }, { status: 403 });
+    }
+
+    const { data: linkedProduct, error: productError } = await context.database
+      .from('products')
+      .select('id, name, brand, category, sub_category, is_bite, is_snack, is_souvenir')
+      .eq('id', productId)
+      .maybeSingle();
+    if (productError) {
+      console.error('[MerchantNetwork] Could not verify merchant product:', productError);
+      return NextResponse.json({ error: 'The linked product could not be verified.' }, { status: 503 });
+    }
+    if (!linkedProduct) return NextResponse.json({ error: 'This catalogue product is no longer available. Contact Apex Markets to update your approved catalogue.' }, { status: 404 });
+    if (!isAllowedMerchantProduct(application, linkedProduct)) {
+      return NextResponse.json({ error: 'This product is not available to your merchant category.' }, { status: 403 });
+    }
+
+    const rpcArguments = {
+      p_application_id: application.id,
+      p_product_id: productId,
+      p_lot_code: lotCode,
+      p_supplier_name: supplierName || null,
+      p_expiry_at: expiryAt,
+      p_quantity: quantity,
+      p_storage_notes: notes || null,
+      p_actor: context.actor
+    };
+    const { data, error } = await context.database.rpc('receive_merchant_product_batch', rpcArguments);
+    if (error) {
+      console.error('[MerchantNetwork] Could not receive inventory batch:', error);
+      return NextResponse.json({
+        error: /duplicate key|merchant_product_batches_application_id_product_id_lot_code_key/i.test(error.message)
+          ? 'That lot code is already recorded for this product. Use a unique lot code.'
+            : 'The inventory batch could not be recorded. Confirm merchant operations are installed.'
+      }, { status: 503 });
+    }
+    return NextResponse.json({ batch: data }, { status: 201 });
+  }
+
+  if (body.operation === 'fulfillment') {
+    const orderId = Number(body.orderId);
+    const eventType = typeof body.eventType === 'string' ? body.eventType : '';
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
+    if (!Number.isSafeInteger(orderId) || orderId < 1 || !fulfillmentEvents.has(eventType)) {
+      return NextResponse.json({ error: 'Choose a valid order and fulfillment update.' }, { status: 400 });
+    }
+
+    const { data: batches, error: batchesError } = await context.database
+      .from('merchant_product_batches').select('id')
+      .eq('application_id', application.id);
+    if (batchesError) {
+      console.error('[MerchantNetwork] Could not verify fulfillment order:', batchesError);
+      return NextResponse.json({ error: 'The order could not be verified.' }, { status: 503 });
+    }
+    const batchIds = (batches || []).map(batch => batch.id);
+    const { data: traces, error: tracesError } = batchIds.length
+      ? await context.database.from('merchant_order_item_trace')
+        .select('order_item_id, batch_id, quantity').in('batch_id', batchIds)
+      : { data: [], error: null };
+    if (tracesError) {
+      console.error('[MerchantNetwork] Could not verify fulfillment order trace:', tracesError);
+      return NextResponse.json({ error: 'The order could not be verified.' }, { status: 503 });
+    }
+    const { data: returnedMovements, error: returnError } = batchIds.length
+      ? await context.database.from('merchant_inventory_movements')
+        .select('order_item_id, batch_id, quantity_delta')
+        .eq('movement_type', 'returned')
+        .eq('note', 'Returned for offline merchant redistribution')
+        .in('batch_id', batchIds)
+      : { data: [], error: null };
+    if (returnError) {
+      console.error('[MerchantNetwork] Could not verify returned inventory:', returnError);
+      return NextResponse.json({ error: 'The order allocation could not be verified.' }, { status: 503 });
+    }
+    const activeTraces = (traces || []).filter(trace => {
+      const returnedQuantity = (returnedMovements || [])
+        .filter(movement => movement.batch_id === trace.batch_id
+          && Number(movement.order_item_id) === Number(trace.order_item_id))
+        .reduce((total, movement) => total + Number(movement.quantity_delta), 0);
+      return Number(trace.quantity) > returnedQuantity;
+    });
+    const itemIds = [...new Set(activeTraces.map(trace => trace.order_item_id))];
+    const { data: linkedItem, error: itemError } = itemIds.length
+      ? await context.database.from('order_items')
+        .select('id').eq('order_id', orderId).in('id', itemIds).limit(1).maybeSingle()
+      : { data: null, error: null };
+    if (itemError) {
+      console.error('[MerchantNetwork] Could not verify order ownership:', itemError);
+      return NextResponse.json({ error: 'The order could not be verified.' }, { status: 503 });
+    }
+    if (!linkedItem) return NextResponse.json({ error: 'This order is not assigned to your business.' }, { status: 403 });
+
+    if (eventType === 'accepted' || eventType === 'rejected') {
+      const { data: recorded, error } = await context.database.rpc('respond_merchant_order_alert', {
+        p_order_id: orderId,
+        p_application_id: application.id,
+        p_actor: context.actor,
+        p_response: eventType
+      });
+      if (error) {
+        console.error('[MerchantNetwork] Could not record merchant order response:', error);
+        return NextResponse.json({
+          error: /transition is not permitted|first fulfilment event|must be assigned|only an approved merchant|accept_merchant_order_alert|respond_merchant_order_alert/i.test(error.message)
+            ? 'That order has already been answered or is no longer available.'
+            : 'The order response could not be saved.'
+        }, { status: 409 });
+      }
+      if (recorded !== true) {
+        return NextResponse.json({ error: 'This order has already been accepted, declined, or reassigned.' }, { status: 409 });
+      }
+      if (eventType === 'rejected') {
+        try {
+          const alerts = await alertAllocatedMerchants(context.database, orderId);
+          if (alerts.applications > 0 && !alerts.escalationQueued) {
+            return NextResponse.json({ error: 'The order was declined, but the next merchant alert could not be scheduled. Contact Apex Markets support.' }, { status: 503 });
+          }
+        } catch (alertError) {
+          console.error('[MerchantNetwork] Could not alert newly allocated merchants:', alertError);
+          return NextResponse.json({ error: 'The order was declined, but the next merchant alert could not be sent.' }, { status: 503 });
+        }
+      }
+      return NextResponse.json({ accepted: eventType === 'accepted' }, { status: 201 });
+    }
+
+    const { data, error } = await context.database.from('merchant_fulfillment_events').insert({
+      order_id: orderId,
+      application_id: application.id,
+      event_type: eventType,
+      actor: context.actor,
+      details: note ? { note } : {}
+    }).select('id, order_id, event_type, details, occurred_at').single();
+    if (error) {
+      console.error('[MerchantNetwork] Could not record fulfillment update:', error);
+      return NextResponse.json({
+        error: /transition is not permitted|first fulfilment event|must be assigned|only an approved merchant/i.test(error.message)
+          ? 'That update is not allowed for the current order stage. Refresh and try the next available step.'
+          : 'The fulfillment update could not be saved.'
+      }, { status: 409 });
+    }
+    let warning: string | undefined;
+    if (eventType === 'ready') {
+      const { data: dispatchJob, error: dispatchJobError } = await context.database
+        .from('order_dispatch_automation_jobs')
+        .select('status')
+        .eq('order_id', orderId)
+        .maybeSingle();
+      if (dispatchJobError || !dispatchJob) {
+        if (dispatchJobError) {
+          console.error('[MerchantNetwork] Ready event saved, but dispatch automation could not be checked:', dispatchJobError);
+        }
+        warning = 'The order is marked ready, but automatic rider dispatch is not installed or available. Admin dispatch remains available.';
+      } else {
+        const { data: worker, error: workerError } = await context.database
+          .from('merchant_alert_worker_heartbeats')
+          .select('last_seen_at')
+          .eq('worker_key', 'order-dispatch')
+          .maybeSingle();
+        const workerIsFresh = worker?.last_seen_at
+          && Date.now() - new Date(worker.last_seen_at).getTime() <= 90_000;
+        if (workerError || !workerIsFresh) {
+          if (workerError) {
+            console.error('[MerchantNetwork] Could not verify the order dispatch worker:', workerError);
+          }
+          warning = 'The order is marked ready and queued, but the automatic dispatch worker is offline. Admin dispatch remains available.';
+        } else if (dispatchJob.status === 'manual_review') {
+          warning = 'The order is marked ready, but automatic dispatch needs admin review.';
+        }
+      }
+    }
+    return NextResponse.json({ event: data, ...(warning ? { warning } : {}) }, { status: 201 });
+  }
+
+  if (body.operation === 'report_incident') {
+    const category = typeof body.category === 'string' ? body.category : '';
+    const description = typeof body.description === 'string' ? body.description.trim() : '';
+    const batchId = body.batchId === '' || body.batchId === null ? null : body.batchId;
+    const orderId = body.orderId === '' || body.orderId === null ? null : Number(body.orderId);
+    if (
+      !incidentCategories.has(category)
+      || description.length < 10 || description.length > 5000
+      || (batchId !== null && !isUuid(batchId))
+      || (orderId !== null && (!Number.isSafeInteger(orderId) || orderId < 1))
+      || (batchId === null && orderId === null)
+    ) {
+      return NextResponse.json({ error: 'Choose a linked order or batch, an incident category and a description of at least 10 characters.' }, { status: 400 });
+    }
+    const incident = {
+      application_id: application.id,
+      category,
+      description,
+      batch_id: batchId,
+      order_id: orderId,
+      reporter_contact: context.actor,
+      created_by: context.actor
+    };
+    const { data, error } = await context.database.from('merchant_incidents')
+      .insert(incident)
+      .select('id, incident_code, category, description, status, severity, created_at')
+      .single();
+    if (error) {
+      console.error('[MerchantNetwork] Could not report merchant incident:', error);
+      return NextResponse.json({ error: 'The report could not be saved. Confirm the selected batch or order belongs to your business.' }, { status: 409 });
+    }
+    return NextResponse.json({ incident: data }, { status: 201 });
+  }
+
+  return NextResponse.json({ error: 'Choose a supported partner operation.' }, { status: 400 });
+}

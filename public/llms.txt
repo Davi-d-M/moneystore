@@ -1,0 +1,18 @@
+# Apex Markets
+
+> Apex Markets is a Kenya-focused online electronics retailer. The live store and checkout show current products, specifications, prices, warranty information, delivery eligibility, fees, and availability.
+
+## Pages
+- [Shop electronics](https://apexmarkets.co.ke/shop)
+- [Delivery](https://apexmarkets.co.ke/delivery)
+- [Shipping](https://apexmarkets.co.ke/shipping)
+- [Returns and refunds](https://apexmarkets.co.ke/returns)
+- [Warranty](https://apexmarkets.co.ke/warranty)
+- [Contact](https://apexmarkets.co.ke/contact)
+- [Privacy](https://apexmarkets.co.ke/privacy)
+- [Terms](https://apexmarkets.co.ke/terms)
+- [Sitemap](https://apexmarkets.co.ke/sitemap.xml)
+
+Product details, pricing, stock, warranty coverage, delivery options, fees, and estimated arrival times may change. Confirm the current information on the live product page and at checkout.
+
+For support, use the current contact details published on the [contact page](https://apexmarkets.co.ke/contact).

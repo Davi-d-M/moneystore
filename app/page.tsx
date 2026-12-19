@@ -1,0 +1,70 @@
+import HomepageSections from "@/components/home/HomepageSections";
+import { createServerSupabaseClient } from "@/lib/serverSupabase";
+import { isElectronicsProduct, isStorefrontProductVisible } from "@/lib/productVisibility";
+import type { Product } from "@/types/product";
+import type { Metadata } from "next";
+import { supabase } from "@/lib/supabaseClient";
+import { getHomepageCatalogState, type HomepageCatalogState } from "@/components/home/catalogState";
+
+export const revalidate = 300; // Shared with cache
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+};
+
+const homepageProductColumns = 'id,name,price,old_price,description,short_description,image_url,images,sizes,size_label,category,sub_category,brand,stock,variant_stock,variant_prices,status,hide_product,is_available_now,is_featured,is_bite,is_snack,is_souvenir,material,finish,capacity_ml,capacity_oz,weight_grams,story,drink_pairings,created_at,pairing_suggestions,bought_together_ids,engraving_enabled,engraving_fee,gift_packaging_fee';
+const legacyHomepageProductColumns = 'id,name,price,old_price,description,short_description,image_url,images,sizes,size_label,category,sub_category,brand,stock,variant_stock,variant_prices,status,hide_product,is_available_now,is_featured,is_bite,is_snack,is_souvenir,material,finish,capacity_oz,weight_grams,story,drink_pairings,created_at,pairing_suggestions,bought_together_ids';
+
+async function loadHomepageProducts(): Promise<{ products: Product[]; catalogState: HomepageCatalogState }> {
+  const database = createServerSupabaseClient() || supabase;
+  if (!database) {
+    return {
+      products: [],
+      catalogState: getHomepageCatalogState(false)
+    };
+  }
+
+  let { data, error } = await database.from('products')
+    .select(homepageProductColumns)
+    .order('created_at', { ascending: false })
+    .limit(100)
+    .abortSignal(AbortSignal.timeout(8_000))
+    .returns<Product[]>();
+  const missingOptionalColumns = Boolean(error
+    && ['42703', 'PGRST204'].includes(error.code || '')
+    && /capacity_ml|engraving_enabled|engraving_fee|gift_packaging_fee/i.test(error.message));
+
+  if (missingOptionalColumns) {
+    ({ data, error } = await database.from('products')
+      .select(legacyHomepageProductColumns)
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .abortSignal(AbortSignal.timeout(8_000))
+      .returns<Product[]>());
+  }
+
+  if (error) {
+    console.error('[Home] Server-side product catalog could not be loaded:', error.message);
+    return {
+      products: [],
+      catalogState: getHomepageCatalogState(true, error.message || 'The database returned no error details.')
+    };
+  }
+
+  return {
+    products: (data || [])
+      .filter(isStorefrontProductVisible)
+      .filter(isElectronicsProduct)
+      .map(product => ({
+        ...product,
+        price: Number(product.price),
+        stock: Number(product.stock || 0),
+        image_url: product.image_url || ''
+      })),
+    catalogState: getHomepageCatalogState(true)
+  };
+}
+
+export default async function Home() {
+  const { products, catalogState } = await loadHomepageProducts();
+  return <HomepageSections initialProducts={products} catalogState={catalogState} />;
+}
