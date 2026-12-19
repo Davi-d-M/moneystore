@@ -1007,7 +1007,7 @@ SELECT
     (SELECT count(*) FROM public.orders WHERE referred_by_code = p.referral_code) as conversions,
     (SELECT COALESCE(sum(total_price), 0) FROM public.orders WHERE referred_by_code = p.referral_code) as total_revenue,
     p.wallet_balance as available_earnings,
-    (SELECT COALESCE(sum(amount), 0) FROM public.financial_ledger fl JOIN public.orders o ON fl.order_id = o.id WHERE o.referred_by_code = p.referral_code AND fl.entry_type = 'AFFILIATE_COMMISSION' AND fl.is_reconciled = false) as pending_earnings,
+    (SELECT COALESCE(sum(amount), 0) FROM public.financial_ledger fl JOIN public.orders o ON fl.order_id::TEXT = o.id::TEXT WHERE o.referred_by_code = p.referral_code AND fl.entry_type = 'AFFILIATE_COMMISSION' AND fl.is_reconciled = false) as pending_earnings,
     (SELECT max(created_at) FROM public.orders WHERE referred_by_code = p.referral_code) as last_conversion_at
 FROM public.profiles p
 WHERE p.referral_code IS NOT NULL;
