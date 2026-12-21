@@ -4,8 +4,7 @@ import { verifySessionCookie } from '@/lib/adminAuth';
 import { canAccessRoute } from '@/lib/engines/identityEngine';
 import { isPublicSiteLocked, parsePublicLaunchGate } from '@/lib/publicLaunchGate';
 
-const ticketingPublicPaths = [
-  '/tickets',
+const publicAccessPaths = [
   '/merchant/onboarding',
   '/merchant/documents',
   '/api/merchant-applications',
@@ -13,11 +12,8 @@ const ticketingPublicPaths = [
   '/rider',
   '/api/rider',
   '/api/mpesa/rider-delivery-callback',
-  '/scanner',
   '/launch-countdown',
   '/api/settings',
-  '/api/ticketing',
-  '/api/payhero/ticketing',
   '/api/paystack/webhook',
   '/api/webhooks',
   '/api/health',
@@ -26,8 +22,8 @@ const ticketingPublicPaths = [
   '/api/admin'
 ];
 
-function isTicketingOrAdminPath(pathname: string) {
-  return ticketingPublicPaths.some(path => pathname === path || pathname.startsWith(`${path}/`))
+function isAdminOrPublicAccessPath(pathname: string) {
+  return publicAccessPaths.some(path => pathname === path || pathname.startsWith(`${path}/`))
     || pathname === '/lord'
     || pathname.startsWith('/lord/')
     || pathname === '/admin'
@@ -93,7 +89,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(destination, 308);
   }
 
-  if (!isTicketingOrAdminPath(pathname) && !isPublicAssetPath(pathname)) {
+  if (!isAdminOrPublicAccessPath(pathname) && !isPublicAssetPath(pathname)) {
     let locked = false;
     try {
       locked = isPublicSiteLocked(await readPublicLaunchGate());
@@ -104,7 +100,7 @@ export async function middleware(request: NextRequest) {
     if (locked) {
       if (pathname === '/api' || pathname.startsWith('/api/')) {
         return NextResponse.json(
-          { error: 'The public site is temporarily unavailable while ticketing remains open.' },
+              { error: 'The public storefront is temporarily unavailable while the store is preparing to open.' },
           { status: 503, headers: { 'Cache-Control': 'no-store' } }
         );
       }

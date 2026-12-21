@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clock3, Ticket } from 'lucide-react';
+import { Clock3 } from 'lucide-react';
 
 type LaunchStatus = { active: boolean; releaseAt: string | null };
 
@@ -71,10 +70,10 @@ export default function PublicLaunchScreen() {
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-violet-300/20 bg-violet-400/10 text-violet-200">
           <Clock3 size={26} />
         </span>
-        <p className="mt-6 text-[10px] font-black uppercase tracking-[0.28em] text-violet-200">Online Bar · Nairobi</p>
+        <p className="mt-6 text-[10px] font-black uppercase tracking-[0.28em] text-violet-200">Apex Markets · Kenya</p>
         <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">We’re opening soon</h1>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">
-          This part of Online Bar is not open yet. Come back when the countdown ends. Ticketing is still open in the meantime.
+          Our electronics storefront is temporarily unavailable while we prepare to open. Please check back soon.
         </p>
 
         {timeLeft ? (
@@ -95,7 +94,7 @@ export default function PublicLaunchScreen() {
             <p className="font-mono text-2xl font-black text-white">Opening soon</p>
             <p className="mt-2 text-xs leading-5 text-slate-400">
               {error || (status?.active
-                ? 'The site is being held in ticketing-only mode until the owner releases it.'
+                ? 'The store is being held until the owner opens it.'
                 : 'Checking whether the site is ready to open…')}
             </p>
           </div>
@@ -103,11 +102,7 @@ export default function PublicLaunchScreen() {
 
         {error && <p role="alert" className="mt-4 text-xs text-rose-300">We could not refresh the countdown: {error}</p>}
 
-        <p className="mt-6 text-[10px] font-medium text-slate-500">Online Bar · Premium drinks, snacks and gifting in Nairobi.</p>
-
-        <Link href="/tickets" className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 text-sm font-black text-white transition hover:bg-violet-500">
-          <Ticket size={16} /> Continue to ticketing
-        </Link>
+        <p className="mt-6 text-[10px] font-medium text-slate-500">Apex Markets · Consumer electronics across Kenya.</p>
       </section>
     </main>
   );

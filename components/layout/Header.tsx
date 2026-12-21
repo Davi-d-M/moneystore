@@ -842,7 +842,7 @@ export default function Header() {
                   href={href}
                   onClick={() => setIsMobileOpen(false)}
                   className={`text-[11px] font-black uppercase tracking-widest py-3.5 px-5 rounded-2xl transition-all active:scale-[0.98] ${
-                    pathname === href ? href === "/tickets" ? "bg-orange-50 shadow-sm text-orange-700" : "bg-white shadow-sm text-primary" : href === "/tickets" ? "text-orange-700 hover:bg-orange-50" : "text-slate-500 hover:bg-white/50"
+                    pathname === href ? "bg-white shadow-sm text-primary" : "text-slate-500 hover:bg-white/50"
                   }`}
                 >
                   {label}

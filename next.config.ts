@@ -28,6 +28,7 @@ const nextConfig = (phase: string): NextConfig => ({
       { source: '/tickets', destination: '/shop', permanent: false },
       { source: '/tickets/:path*', destination: '/shop', permanent: false },
       { source: '/bites', destination: '/shop', permanent: false },
+      { source: '/scanner', destination: '/shop', permanent: false },
       { source: '/beverages', destination: '/shop', permanent: false },
       { source: '/drink-of-the-day/:path*', destination: '/shop', permanent: false },
       { source: '/verify/:path*', destination: '/shop', permanent: false },
